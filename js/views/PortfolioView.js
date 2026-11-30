@@ -20,6 +20,29 @@ window.MiraViews.PortfolioView = {
     const unidadesAbertas = Vue.ref(new Set());
     const logosComErro = Vue.ref(new Set());
 
+    // Lista oficial das Unidades da PMSE para o Dropdown
+    const UNIDADES_OFICIAIS = [
+      { valor: 'Banda', label: 'Banda de Música' },
+      { valor: 'Bope', label: 'BOPE - Batalhão de Operações Policiais Especiais' },
+      { valor: 'Bpati', label: 'BPATI - Batalhão de Ações Táticas no Interior' },
+      { valor: 'Bprp', label: 'BPRP - Batalhão de Radiopatrulha' },
+      { valor: 'Bprv', label: 'BPRv - Batalhão de Polícia Rodoviária' },
+      { valor: 'Bptran', label: 'BPTran - Batalhão de Trânsito / EducTransito' },
+      { valor: 'Bptur', label: 'BPTur - Batalhão de Policiamento Turístico' },
+      { valor: 'Caatinga', label: 'Caatinga - CPAC' },
+      { valor: 'Cipam', label: 'CIPAM - Companhia de Polícia Ambiental' },
+      { valor: 'Cipcaes', label: 'CIPCAES - Cães de Operações' },
+      { valor: 'Cto', label: 'CTO - Comando de Táticas Operacionais' },
+      { valor: 'Equoterapia', label: 'Equoterapia - Centro de Equoterapia' },
+      { valor: 'Getam', label: 'GETAM - Grupamento Tático de Motos' },
+      { valor: 'Impo', label: 'IMPO - Instrução Militar e Práticas Operacionais' },
+      { valor: 'Judo', label: 'Judô - Projeto Social' },
+      { valor: 'Museu', label: 'Museu da PMSE' },
+      { valor: 'Proerd', label: 'PROERD - Programa de Resistência às Drogas' },
+      { valor: 'Rpmon', label: 'RPMon - Regimento de Cavalaria' },
+      { valor: 'Taticos', label: 'Táticos / Forças Táticas' }
+    ];
+
     const MAPA_PASTAS_UNIDADES = {
       banda: 'banda',
       bope: 'bope',
@@ -56,7 +79,7 @@ window.MiraViews.PortfolioView = {
       const slug = normalizarTexto(nomeUnidade);
       const pasta = MAPA_PASTAS_UNIDADES[slug] || slug;
       if (!pasta || logosComErro.value.has(pasta)) return '';
-      return `src/img/${pasta}/logo.png`;
+      return 'src/img/' + pasta + '/logo.png';
     };
 
     const registrarErroLogo = (nomeUnidade) => {
@@ -72,7 +95,7 @@ window.MiraViews.PortfolioView = {
       descricao_tecnica: '',
       quantidade: 1,
       valor_unitario: '',
-      unidade: user.lotacao || '',
+      unidade: 'Bope',
       ano_pedido: new Date().getFullYear(),
       natureza_despesa: '4490'
     });
@@ -134,7 +157,7 @@ window.MiraViews.PortfolioView = {
         if (filtros.status === 'PENDENTES' && it.entra_no_portfolio) return false;
 
         if (termo) {
-          const texto = `${it.nome_objeto} ${it.descricao_tecnica} ${it.unidade} ${it.natureza_despesa}`.toLowerCase();
+          const texto = (it.nome_objeto + ' ' + it.descricao_tecnica + ' ' + it.unidade + ' ' + it.natureza_despesa).toLowerCase();
           if (!texto.includes(termo)) return false;
         }
         return true;
@@ -203,6 +226,9 @@ window.MiraViews.PortfolioView = {
       if (!sugestao.nome_objeto.trim() || !sugestao.descricao_tecnica.trim()) {
         return alert('Preencha nome do objeto e descrição técnica.');
       }
+      if (!sugestao.unidade) {
+        return alert('Selecione a Unidade Solicitante.');
+      }
       setGlobalLoading(true);
       try {
         const res = await api('enviarSugestaoPortfolio', {
@@ -250,13 +276,8 @@ window.MiraViews.PortfolioView = {
       }
     };
 
-    // Nova função de Exclusão Física no Portfólio
     const excluirItem = async (item) => {
-      const nome = item.nome_objeto || `Item #${item.item_numero}`;
-      if (!confirm(`ATENÇÃO: Deseja realmente excluir permanentemente o item "${nome}" do Portfólio de Compras? Esta ação não pode ser desfeita.`)) {
-        return;
-      }
-
+      if (!confirm('Deseja excluir permanentemente o item "' + item.nome_objeto + '" do Portfólio?')) return;
       setGlobalLoading(true);
       try {
         const res = await api('excluirItemPortfolio', {
@@ -265,12 +286,12 @@ window.MiraViews.PortfolioView = {
           item_numero: item.item_numero,
           nome_objeto: item.nome_objeto
         });
-
         if (res.success) {
+          alert(res.message || 'Item excluído com sucesso.');
           bootstrap.Modal.getInstance(document.getElementById('modalAvaliarPort'))?.hide();
           await carregar();
         } else {
-          alert(res.message || 'Falha ao excluir item.');
+          alert('Erro ao excluir: ' + res.message);
         }
       } finally {
         setGlobalLoading(false);
@@ -280,7 +301,7 @@ window.MiraViews.PortfolioView = {
     Vue.onMounted(carregar);
 
     return {
-      loading, filtros, unidadesDisponiveis, anosDisponiveis,
+      loading, filtros, unidadesDisponiveis, anosDisponiveis, UNIDADES_OFICIAIS,
       gruposPorUnidade, kpis, sugestao, editando, user, utils,
       registrarErroLogo, carregar, isAberta, toggleUnidade, expandirTodas, recolherTodas,
       enviarSugestao, abrirAvaliacao, salvarAvaliacao, excluirItem
@@ -288,7 +309,6 @@ window.MiraViews.PortfolioView = {
   },
   template: `
     <div>
-      <!-- CABEÇALHO -->
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
           <h4 class="text-primary fw-bold m-0"><i class="bi bi-cart3 me-2"></i>Portfólio de Compras</h4>
@@ -302,7 +322,6 @@ window.MiraViews.PortfolioView = {
         </div>
       </div>
 
-      <!-- KPIs -->
       <div class="row g-3 mb-3">
         <div class="col-6 col-md-3">
           <div class="card border-0 shadow-sm p-3 border-start border-4 border-primary">
@@ -330,7 +349,6 @@ window.MiraViews.PortfolioView = {
         </div>
       </div>
 
-      <!-- FILTROS DINÂMICOS -->
       <div class="card border-0 shadow-sm p-3 mb-4">
         <div class="row g-2 align-items-center">
           <div class="col-md-4">
@@ -365,7 +383,6 @@ window.MiraViews.PortfolioView = {
         </div>
       </div>
 
-      <!-- LISTA DE CARDS POR UNIDADE COM COLLAPSE -->
       <div v-if="loading" class="text-center py-5"><div class="spinner-border text-primary"></div></div>
 
       <div v-else-if="!gruposPorUnidade.length" class="text-center py-5 text-muted bg-white border rounded shadow-sm">
@@ -375,7 +392,6 @@ window.MiraViews.PortfolioView = {
 
       <div v-else class="vstack gap-3">
         <div v-for="grupo in gruposPorUnidade" :key="grupo.chave" class="card border-0 shadow-sm overflow-hidden">
-          <!-- CABEÇALHO DO CARD DA UNIDADE -->
           <div class="card-header bg-white py-3 px-4 cursor-pointer d-flex flex-wrap justify-content-between align-items-center gap-2 border-start border-4 border-primary"
                @click="toggleUnidade(grupo.chave)">
             <div class="d-flex align-items-center gap-3">
@@ -406,7 +422,6 @@ window.MiraViews.PortfolioView = {
             </div>
           </div>
 
-          <!-- CONTEÚDO DO COLLAPSE -->
           <div v-show="isAberta(grupo.chave)" class="border-top bg-light p-0">
             <div class="table-responsive">
               <table class="table table-sm table-hover align-middle mb-0 small bg-white">
@@ -420,7 +435,7 @@ window.MiraViews.PortfolioView = {
                     <th class="text-end" style="width: 120px;">Unitário</th>
                     <th class="text-end" style="width: 125px;">Total</th>
                     <th class="text-center" style="width: 115px;">Status</th>
-                    <th v-if="user.perfil === 'ADMIN'" class="text-end pe-3" style="width: 90px;">Ações</th>
+                    <th v-if="user.perfil === 'ADMIN'" class="text-end pe-3" style="width: 65px;">Ação</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -441,14 +456,9 @@ window.MiraViews.PortfolioView = {
                       </span>
                     </td>
                     <td v-if="user.perfil === 'ADMIN'" class="text-end pe-3">
-                      <div class="btn-group btn-group-sm">
-                        <button class="btn btn-outline-secondary" @click="abrirAvaliacao(it)" title="Avaliar / Editar">
-                          <i class="bi bi-pencil"></i>
-                        </button>
-                        <button class="btn btn-outline-danger" @click="excluirItem(it)" title="Excluir do Portfólio">
-                          <i class="bi bi-trash"></i>
-                        </button>
-                      </div>
+                      <button class="btn btn-sm btn-outline-secondary" @click="abrirAvaliacao(it)" title="Avaliar / Editar / Excluir">
+                        <i class="bi bi-pencil"></i>
+                      </button>
                     </td>
                   </tr>
                 </tbody>
@@ -473,14 +483,14 @@ window.MiraViews.PortfolioView = {
               </div>
               <div class="row g-2">
                 <div class="col-6">
-                  <label class="small">Unidade</label>
-                  <input v-model="sugestao.unidade" list="dlUnidadesPort" class="form-control" placeholder="Ex: Bope">
-                  <datalist id="dlUnidadesPort">
-                    <option v-for="u in unidadesDisponiveis" :key="u.chave" :value="u.nome"></option>
-                  </datalist>
+                  <label class="small fw-bold">Unidade Solicitante *</label>
+                  <select v-model="sugestao.unidade" class="form-select">
+                    <option value="">Selecione a Unidade...</option>
+                    <option v-for="u in UNIDADES_OFICIAIS" :key="u.valor" :value="u.valor">{{ u.label }}</option>
+                  </select>
                 </div>
                 <div class="col-6">
-                  <label class="small">Natureza</label>
+                  <label class="small">Natureza da Despesa</label>
                   <input v-model="sugestao.natureza_despesa" class="form-control" placeholder="Ex: 4490">
                 </div>
               </div>
@@ -490,7 +500,7 @@ window.MiraViews.PortfolioView = {
         </div>
       </div>
 
-      <!-- MODAL AVALIAR / EDITAR / EXCLUIR (ADMIN) -->
+      <!-- MODAL AVALIAR / EXCLUIR -->
       <div class="modal fade" id="modalAvaliarPort" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content">
@@ -505,7 +515,12 @@ window.MiraViews.PortfolioView = {
               <div class="row g-2 mb-2">
                 <div class="col-4"><label class="small">Qtd</label><input v-model="editando.quantidade" type="number" class="form-control"></div>
                 <div class="col-4"><label class="small">Valor Unit</label><input v-model="editando.valor_unitario" type="number" step="0.01" class="form-control"></div>
-                <div class="col-4"><label class="small">Unidade</label><input v-model="editando.unidade" list="dlUnidadesPort" class="form-control"></div>
+                <div class="col-4">
+                  <label class="small fw-bold">Unidade</label>
+                  <select v-model="editando.unidade" class="form-select form-select-sm">
+                    <option v-for="u in UNIDADES_OFICIAIS" :key="u.valor" :value="u.valor">{{ u.label }}</option>
+                  </select>
+                </div>
               </div>
               <div class="row g-2">
                 <div class="col-6"><label class="small">Ano</label><input v-model="editando.ano_pedido" type="number" class="form-control"></div>
@@ -513,13 +528,10 @@ window.MiraViews.PortfolioView = {
               </div>
             </div>
             <div class="modal-footer d-flex justify-content-between">
-              <button class="btn btn-outline-danger fw-bold" @click="excluirItem(editando)">
+              <button class="btn btn-outline-danger btn-sm fw-bold" @click="excluirItem(editando)">
                 <i class="bi bi-trash me-1"></i> Excluir Item
               </button>
-              <div class="d-flex gap-2">
-                <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button class="btn btn-success fw-bold" @click="salvarAvaliacao">Salvar Alterações</button>
-              </div>
+              <button class="btn btn-success fw-bold" @click="salvarAvaliacao">Salvar Alterações</button>
             </div>
           </div>
         </div>

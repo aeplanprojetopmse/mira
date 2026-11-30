@@ -9,57 +9,54 @@ window.MiraViews.IniciativaFormView = {
     const utils = window.MiraUtils;
 
     const step = Vue.ref(1);
-    const submissionStatus = Vue.ref('idle'); // 'idle' | 'sending' | 'success'
+    const submissionStatus = Vue.ref('idle');
     const finalId = Vue.ref('');
     const finalProtocoloFpp = Vue.ref('');
     const iaLoadingCampo = Vue.ref('');
     const modalMetaIndex = Vue.ref(null);
 
-    // Listagem de FPPs para opção de vínculo existente
+    // Controles de edição inline pós-IA
+    const metaEditIdx = Vue.ref(null);
+    const etapaEditIdx = Vue.ref(null);
+    const riscoEditIdx = Vue.ref(null);
+    const beneEditIdx = Vue.ref(null);
+
     const fppsExistentes = Vue.ref([]);
     const loadingFpps = Vue.ref(false);
 
-    // Áreas Temáticas oficiais do FPP (Portaria SSP nº 1998/2025)
     const areasFpp = [
-      {
-        codigo: 'MVI',
-        titulo: 'Mortes Violentas Intencionais',
-        desc: 'Aquisições de viaturas táticas, armamento, munições e tecnologia para redução de homicídios.',
-        icone: 'bi-shield-shaded', cor: 'danger'
-      },
-      {
-        codigo: 'EVM',
-        titulo: 'Violência contra a Mulher',
-        desc: 'Patrulha Maria da Penha, viaturas lilás e salas de acolhimento humanizado.',
-        icone: 'bi-heart-pulse-fill', cor: 'primary'
-      },
-      {
-        codigo: 'MQV',
-        titulo: 'Qualidade de Vida Policial',
-        desc: 'Academias policiais, climatização de alojamentos e saúde ocupacional preventiva.',
-        icone: 'bi-activity', cor: 'success'
-      }
+      { codigo: 'MVI', titulo: 'Mortes Violentas Intencionais', desc: 'Viaturas táticas, armamento e tecnologia.', icone: 'bi-shield-shaded', cor: 'danger' },
+      { codigo: 'EVM', titulo: 'Violência contra a Mulher', desc: 'Patrulha Maria da Penha e acolhimento humanizado.', icone: 'bi-heart-pulse-fill', cor: 'primary' },
+      { codigo: 'MQV', titulo: 'Qualidade de Vida Policial', desc: 'Academias, alojamentos e saúde ocupacional.', icone: 'bi-activity', cor: 'success' }
+    ];
+
+    // Seções de texto do FPP Oficial (Passo 7)
+    const secoesFpp = [
+      { campo: 'objetivo_geral', iaKey: 'fpp_obj_geral', label: 'I. Objetivo Geral', rows: 3, placeholder: 'Iniciando com verbo no infinitivo...', col: 12 },
+      { campo: 'objetivos_especificos_txt', iaKey: 'fpp_obj_especificos', label: 'II. Objetivos Específicos', rows: 4, placeholder: '1. ...\n2. ...\n3. ...', col: 12 },
+      { campo: 'justificativa_tecnica', iaKey: 'fpp_justificativa', label: 'III. Justificativa Técnica do FPP', rows: 5, placeholder: 'Fundamentação conforme Portaria SSP 1998/2025...', col: 12 },
+      { campo: 'publico_direto', iaKey: 'fpp_publico_direto', label: 'IV. Público-Alvo Direto', rows: 2, placeholder: 'Policiais Militares beneficiados', col: 6 },
+      { campo: 'publico_indireto', iaKey: 'fpp_publico_indireto', label: 'IV. Público-Alvo Indireto', rows: 2, placeholder: 'Sociedade / Comunidade atendida', col: 6 },
+      { campo: 'resultados_esperados', iaKey: 'fpp_resultados', label: 'V. Resultados Esperados', rows: 3, placeholder: 'Resultados mensuráveis...', col: 6 },
+      { campo: 'metas_txt', iaKey: 'fpp_metas', label: 'VI. Metas FPP', rows: 3, placeholder: 'Metas quantificáveis do plano...', col: 6 },
+      { campo: 'sustentabilidade', iaKey: 'fpp_sustentabilidade', label: 'VII. Sustentabilidade do Projeto', rows: 3, placeholder: 'Garantia e manutenção contínua...', col: 6 },
+      { campo: 'mensuracao', iaKey: 'fpp_mensuracao', label: 'VIII. Mensuração dos Resultados', rows: 3, placeholder: 'Indicadores e relatórios (CEACRIM, DAL)...', col: 6 },
+      { campo: 'implementacao', iaKey: 'fpp_implementacao', label: 'XI. Estratégia de Implementação', rows: 4, placeholder: '1. Recebimento\n2. Tombamento\n3. Capacitação\n4. Emprego', col: 12 }
     ];
 
     const getCleanForm = () => {
       const anoAtual = new Date().getFullYear();
       return {
         info: {
-          nome: '',
-          ano: anoAtual,
-          id_catalogo: '',
-          id_setor_responsavel: '',
-          justificativa: '',
-          detalhe_local: '',
-          id_fpp: ''
+          nome: '', ano: anoAtual, id_catalogo: '', id_setor_responsavel: '',
+          justificativa: '', detalhe_local: '', id_fpp: ''
         },
         estrategia: { eixo: '' },
-        fundo_tipo_escolha: 'Tesouro', // 'Tesouro' | 'Fundo a Fundo'
-        fpp_modo: 'NOVO', // 'NOVO' | 'EXISTENTE'
-        // FPP Oficial Completo Integrado (Idêntico ao FppView)
+        fundo_tipo_escolha: 'Tesouro',
+        fpp_modo: 'NOVO',
         fpp: {
           area_tematica: 'MVI',
-          numero_protocolo_preview: `FPP-MVI-${anoAtual}-...`,
+          numero_protocolo_preview: 'FPP-MVI-' + anoAtual + '-...',
           orgao_instituicao: 'Polícia Militar do Estado de Sergipe - PMSE / SSP-SE',
           nome_proponente: user.nome || '',
           cargo_funcao: '',
@@ -82,14 +79,11 @@ window.MiraViews.IniciativaFormView = {
         },
         municipios: [],
         setores_colaboradores: [],
-        beneficiarios: [], // [{ descricao: '', estimativa_publico: '' }] - Texto livre!
+        beneficiarios: [],
         metas: [],
         riscos: [],
         orcamento: {
-          visivel: {
-            material: 'Não', servico: 'Não', hora_aula: 'Não',
-            recorrente: 'Não', ifv: 'Não', diaria: 'Não', ifv_num_eventos: 1
-          },
+          visivel: { material: 'Não', servico: 'Não', hora_aula: 'Não', recorrente: 'Não', ifv: 'Não', diaria: 'Não', ifv_num_eventos: 1 },
           itens: []
         }
       };
@@ -105,16 +99,12 @@ window.MiraViews.IniciativaFormView = {
       setorColabTemp: '',
       papelColabTemp: 'Apoio Operacional',
       titulacoes: [
-        { nome: 'Doutorado', valor: 100 },
-        { nome: 'Mestrado', valor: 80 },
-        { nome: 'Pós-Graduado', valor: 60 },
-        { nome: 'Graduado', valor: 40 }
+        { nome: 'Doutorado', valor: 100 }, { nome: 'Mestrado', valor: 80 },
+        { nome: 'Pós-Graduado', valor: 60 }, { nome: 'Graduado', valor: 40 }
       ],
       postos: [
-        { nome: 'Oficial Superior', valor: 600 },
-        { nome: 'Oficial Intermediário', valor: 400 },
-        { nome: 'Oficial Subalterno', valor: 350 },
-        { nome: 'Subtenentes/Sargentos', valor: 250 },
+        { nome: 'Oficial Superior', valor: 600 }, { nome: 'Oficial Intermediário', valor: 400 },
+        { nome: 'Oficial Subalterno', valor: 350 }, { nome: 'Subtenentes/Sargentos', valor: 250 },
         { nome: 'Cabos/Soldados', valor: 200 }
       ]
     });
@@ -122,7 +112,7 @@ window.MiraViews.IniciativaFormView = {
     const temp = Vue.reactive({
       meta: { descricao: '', unidade_medida: 'Unid', qtd_alvo: '' },
       etapa: { descricao: '', data_prazo: '' },
-      bene: { descricao: '', estimativa_publico: '' }, // Texto Livre
+      bene: { descricao: '', estimativa_publico: '' },
       risco: { tipo_risco: 'Risco Operacional', descricao_evento: '', acao_mitigacao: '', nivel_risco: 'Médio' },
       mat: { descricao: '', detalhe_complementar: '', codigo_natureza: '', quantidade: 1, f1_nome: '', f1_cnpj: '', v1: '', f2_nome: '', f2_cnpj: '', v2: '', f3_nome: '', f3_cnpj: '', v3: '' },
       serv: { descricao: '', detalhe_complementar: '', codigo_natureza: '', f1_nome: '', f1_cnpj: '', v1: '', f2_nome: '', f2_cnpj: '', v2: '', f3_nome: '', f3_cnpj: '', v3: '' },
@@ -133,447 +123,221 @@ window.MiraViews.IniciativaFormView = {
       anexo: { desc: '', arquivo: null }
     });
 
-    // --- Helpers de Setores ---
-    const formatSetor = (s) => (s.sigla ? `[${s.sigla}] - ${s.nome_setor}` : s.nome_setor);
-
-    const setorRespObj = Vue.computed(() =>
-      (initialData.setores || []).find(s => s.id_setor === form.info.id_setor_responsavel) || null
-    );
-
-    const setoresDisponiveisColab = Vue.computed(() =>
-      (initialData.setores || []).filter(s =>
-        s.id_setor !== form.info.id_setor_responsavel &&
-        !form.setores_colaboradores.some(sc => sc.id_setor === s.id_setor)
-      )
-    );
+    const formatSetor = (s) => (s.sigla ? '[' + s.sigla + '] - ' + s.nome_setor : s.nome_setor);
+    const setorRespObj = Vue.computed(() => (initialData.setores || []).find(s => s.id_setor === form.info.id_setor_responsavel) || null);
+    const setoresDisponiveisColab = Vue.computed(() => (initialData.setores || []).filter(s => s.id_setor !== form.info.id_setor_responsavel && !form.setores_colaboradores.some(sc => sc.id_setor === s.id_setor)));
 
     const addSetorColab = () => {
       if (!aux.setorColabTemp) return;
       const ref = (initialData.setores || []).find(s => s.id_setor === aux.setorColabTemp);
-      if (ref) {
-        form.setores_colaboradores.push({
-          id_setor: ref.id_setor,
-          sigla: ref.sigla || '',
-          nome_setor: ref.nome_setor,
-          papel: aux.papelColabTemp || 'Apoio'
-        });
-      }
+      if (ref) form.setores_colaboradores.push({ id_setor: ref.id_setor, sigla: ref.sigla || '', nome_setor: ref.nome_setor, papel: aux.papelColabTemp || 'Apoio' });
       aux.setorColabTemp = '';
     };
 
-    // --- Helpers de Estratégia ---
     const eixosDoAno = Vue.computed(() => {
       const ano = Number(form.info.ano);
       const lista = (initialData.estrategia || []).filter(e => Number(e.ano) === ano).map(e => e.eixo);
       return [...new Set(lista)].sort();
     });
-
-    const objetivosDoEixo = Vue.computed(() => {
-      const ano = Number(form.info.ano);
-      return (initialData.estrategia || []).filter(e => Number(e.ano) === ano && e.eixo === form.estrategia.eixo);
-    });
+    const objetivosDoEixo = Vue.computed(() => (initialData.estrategia || []).filter(e => Number(e.ano) === Number(form.info.ano) && e.eixo === form.estrategia.eixo));
 
     const onAnoChange = () => {
-      if (!eixosDoAno.value.includes(form.estrategia.eixo)) {
-        form.estrategia.eixo = '';
-        form.info.id_catalogo = '';
-      }
-      form.fpp.numero_protocolo_preview = `FPP-${form.fpp.area_tematica}-${form.info.ano}-...`;
+      if (!eixosDoAno.value.includes(form.estrategia.eixo)) { form.estrategia.eixo = ''; form.info.id_catalogo = ''; }
+      form.fpp.numero_protocolo_preview = 'FPP-' + form.fpp.area_tematica + '-' + form.info.ano + '-...';
     };
-
     const onEixoChange = () => { form.info.id_catalogo = ''; };
+    const catalogoSelecionado = Vue.computed(() => (initialData.estrategia || []).find(e => e.id_catalogo === form.info.id_catalogo) || null);
 
-    const catalogoSelecionado = Vue.computed(() =>
-      (initialData.estrategia || []).find(e => e.id_catalogo === form.info.id_catalogo) || null
-    );
-
-    // --- Municípios ---
     const addMunicipio = () => {
       if (aux.abrangenciaEstadual) {
-        if (form.municipios.length > 0 && !confirm('Substituir municípios por "Todo o Estado de Sergipe"?')) return;
+        if (form.municipios.length > 0 && !confirm('Substituir por "Todo o Estado de Sergipe"?')) return;
         form.municipios = [{ codigo_ibge: '', nome_municipio: 'Todo o Estado de Sergipe', abrangencia_estadual: true }];
-        aux.abrangenciaEstadual = false;
-        aux.municipioTemp = '';
-        return;
+        aux.abrangenciaEstadual = false; aux.municipioTemp = ''; return;
       }
       if (!aux.municipioTemp) return;
-      if (form.municipios.some(m => m.abrangencia_estadual)) {
-        return alert('Remova "Todo o Estado" antes de adicionar cidades específicas.');
-      }
+      if (form.municipios.some(m => m.abrangencia_estadual)) return alert('Remova "Todo o Estado" antes de adicionar cidades.');
       if (form.municipios.some(m => m.codigo_ibge === aux.municipioTemp)) return;
       const ref = (initialData.municipios || []).find(m => m.codigo_ibge === aux.municipioTemp);
-      if (ref) {
-        form.municipios.push({ codigo_ibge: ref.codigo_ibge, nome_municipio: ref.nome_municipio, abrangencia_estadual: false });
-      }
+      if (ref) form.municipios.push({ codigo_ibge: ref.codigo_ibge, nome_municipio: ref.nome_municipio, abrangencia_estadual: false });
       aux.municipioTemp = '';
     };
 
-    // --- FPP Totais & Helpers ---
-    const fppTotalInvestimento = Vue.computed(() =>
-      form.fpp.orcamento
-        .filter(i => String(i.natureza).startsWith('4.4.90'))
-        .reduce((acc, i) => acc + (Number(i.quantidade || 0) * Number(i.unitario || 0)), 0)
-    );
-    const fppTotalCusteio = Vue.computed(() =>
-      form.fpp.orcamento
-        .filter(i => String(i.natureza).startsWith('3.3.90'))
-        .reduce((acc, i) => acc + (Number(i.quantidade || 0) * Number(i.unitario || 0)), 0)
-    );
+    const fppTotalInvestimento = Vue.computed(() => form.fpp.orcamento.filter(i => String(i.natureza).startsWith('4.4.90')).reduce((acc, i) => acc + (Number(i.quantidade || 0) * Number(i.unitario || 0)), 0));
+    const fppTotalCusteio = Vue.computed(() => form.fpp.orcamento.filter(i => String(i.natureza).startsWith('3.3.90')).reduce((acc, i) => acc + (Number(i.quantidade || 0) * Number(i.unitario || 0)), 0));
     const fppTotalGeral = Vue.computed(() => fppTotalInvestimento.value + fppTotalCusteio.value);
 
     const addFppLocal = () => form.fpp.locais.push({ item: '', quantidade: '', endereco: '' });
-    const removeFppLocal = (idx) => {
-      if (form.fpp.locais.length > 1) form.fpp.locais.splice(idx, 1);
-      else Object.assign(form.fpp.locais[0], { item: '', quantidade: '', endereco: '' });
-    };
-
+    const removeFppLocal = (idx) => { if (form.fpp.locais.length > 1) form.fpp.locais.splice(idx, 1); else Object.assign(form.fpp.locais[0], { item: '', quantidade: '', endereco: '' }); };
     const addFppItemOrc = () => form.fpp.orcamento.push({ nome: '', descricao: '', marca: '', natureza: '4.4.90 (Investimento)', quantidade: 1, unitario: 0 });
-    const removeFppItemOrc = (idx) => {
-      if (form.fpp.orcamento.length > 1) form.fpp.orcamento.splice(idx, 1);
-      else Object.assign(form.fpp.orcamento[0], { nome: '', descricao: '', marca: '', natureza: '4.4.90 (Investimento)', quantidade: 1, unitario: 0 });
-    };
+    const removeFppItemOrc = (idx) => { if (form.fpp.orcamento.length > 1) form.fpp.orcamento.splice(idx, 1); else Object.assign(form.fpp.orcamento[0], { nome: '', descricao: '', marca: '', natureza: '4.4.90 (Investimento)', quantidade: 1, unitario: 0 }); };
+    const selecionarAreaFpp = (cod) => { form.fpp.area_tematica = cod; form.fpp.numero_protocolo_preview = 'FPP-' + cod + '-' + form.info.ano + '-...'; };
 
-    const selecionarAreaFpp = (cod) => {
-      form.fpp.area_tematica = cod;
-      form.fpp.numero_protocolo_preview = `FPP-${cod}-${form.info.ano}-...`;
-    };
-
-    // --- ASSISTENTE DE IA MIRA (Groq / Gemini) ---
+    // Assistente IA MIRA
     const sugerirComIA = async (campo) => {
       iaLoadingCampo.value = campo;
       try {
-        const setorNome = setorRespObj.value ? `${setorRespObj.value.sigla} (${setorRespObj.value.nome_setor})` : 'PMSE';
-        const colabsNome = form.setores_colaboradores.map(s => s.sigla || s.nome_setor).join(', ') || 'Nenhum';
+        const setorNome = setorRespObj.value ? setorRespObj.value.sigla + ' (' + setorRespObj.value.nome_setor + ')' : 'PMSE';
         const munTxt = form.municipios.map(m => m.nome_municipio).join(', ') || 'Estado de Sergipe';
-        const objTxt = catalogoSelecionado.value ? `${catalogoSelecionado.value.eixo} - ${catalogoSelecionado.value.objetivo}` : 'Planejamento Estratégico PMSE';
-        const tituloRef = form.info.nome || form.fpp.titulo_projeto || 'Projeto Institucional da PMSE';
-        const itensFppTxt = form.fpp.orcamento.filter(i => i.nome).map(i => `${i.quantidade}x ${i.nome}`).join(', ') || 'equipamentos operacionais';
-
-        const sys = 'Você é um oficial especialista em planejamento estratégico da Polícia Militar do Estado de Sergipe (PMSE) e elaboração de projetos e formulários FPP (Portaria SSP nº 1998/2025). Suas respostas devem ser estritamente formais, técnicas, claras e prontas para uso em processo oficial.';
+        const tituloRef = form.info.nome || form.fpp.titulo_projeto || 'Projeto Institucional PMSE';
+        const sys = 'Especialista em planejamento estratégico da PMSE e elaboração de FPP (Portaria SSP 1998/2025). Seja formal, direto e objetivo.';
 
         const prompts = {
-          nome: `Sugira exatamente 1 título técnico formal, claro e direto (1 linha, sem aspas) para um projeto da PMSE executado pelo setor ${setorNome} no ano ${form.info.ano}, com foco em segurança pública em ${munTxt}. Referência inicial: "${form.info.nome}".`,
-          justificativa: `Redija a Justificativa Técnica (2 a 3 parágrafos formais) para o projeto "${tituloRef}" da PMSE (ano ${form.info.ano}). Setor Executor: ${setorNome}. Apoio: ${colabsNome}. Municípios: ${munTxt}. Alinhamento Estratégico: ${objTxt}. Considere dados da mancha criminal e carências logísticas.`,
-          detalhe_local: `Descreva em 1 parágrafo técnico o plano de distribuição e emprego das equipes/materiais do projeto "${tituloRef}" da PMSE, considerando o setor executor ${setorNome} e a atuação nos municípios: ${munTxt}.`,
-          metas: `Crie 3 metas físicas quantificáveis para o projeto "${tituloRef}" da PMSE (${setorNome}, ${munTxt}). Formate estritamente cada linha assim:\nMETA: [descricao] | [unidade_medida (Unid ou %)] | [quantidade_alvo] | ETAPA 1: [desc_etapa_1] | ETAPA 2: [desc_etapa_2]`,
-          beneficiarios: `Descreva em 2 tópicos concisos os beneficiários diretos (policiais militares) e indiretos (população sergipana) do projeto "${tituloRef}". Formate:\nDIRETO: [descricao] | [estimativa_pessoas]\nINDIRETO: [descricao] | [estimativa_pessoas]`,
-          riscos: `Identifique 3 riscos realistas da PMSE para o projeto "${tituloRef}" (${setorNome}). Formate estritamente assim:\nRISCO 1: [tipo: Operacional|Material|Financeiro|Pessoal] | [se_ocorrer_evento] | [entao_fazer_mitigacao]\nRISCO 2: [tipo] | [evento] | [mitigacao]\nRISCO 3: [tipo] | [evento] | [mitigacao]`,
-
-          // IA CAMPOS FPP (Passo 7)
-          fpp_obj_geral: `Redija o "I. Objetivo Geral" (1 parágrafo iniciando com verbo no infinitivo) para a proposta FPP do projeto "${tituloRef}" da PMSE no eixo ${form.fpp.area_tematica}.`,
-          fpp_obj_especificos: `Liste 3 a 4 objetivos específicos numerados (1., 2., 3.) para a proposta FPP do projeto "${tituloRef}" (${setorNome}, eixo ${form.fpp.area_tematica}).`,
-          fpp_justificativa: `Redija a "III. Justificativa Técnica" (2 parágrafos formais) conforme a Portaria SSP nº 1998/2025 para a proposta FPP "${tituloRef}" no eixo ${form.fpp.area_tematica}, detalhando a necessidade dos investimentos pela PMSE.`,
-          fpp_publico_direto: `Descreva o Público-Alvo Direto (efetivo policial militar beneficiado) para o FPP "${tituloRef}" da PMSE (${form.fpp.unidade_proponente || setorNome}).`,
-          fpp_publico_indireto: `Descreva o Público-Alvo Indireto (sociedade sergipana/comunidade) atendido pelo FPP "${tituloRef}".`,
-          fpp_resultados: `Liste em tópicos com hífen (-) os "V. Resultados Esperados" mensuráveis para o FPP "${tituloRef}" em Sergipe.`,
-          fpp_metas: `Liste 2 metas numeradas quantificáveis para a proposta FPP contemplando: ${itensFppTxt}.`,
-          fpp_sustentabilidade: `Redija a "VII. Sustentabilidade do Projeto" para o FPP "${tituloRef}", garantindo manutenção contínua, garantia contratual e provimento orçamentário pela PMSE.`,
-          fpp_mensuracao: `Redija a "VIII. Mensuração dos Resultados" para o FPP "${tituloRef}" indicando indicadores oficiais da PMSE/SSP (CEACRIM, ROPs, inventário patrimonial da DAL).`,
-          fpp_pesquisa: `Redija uma justificativa objetiva fundamentada no Art. 5º da Portaria SSP nº 1998/2025 comprovando a realização da pesquisa de preços por atas vigentes e cotações de mercado para: ${itensFppTxt}.`,
-          fpp_implementacao: `Liste em 4 etapas numeradas (1 a 4) a "XI. Estratégia de Implementação" para "${tituloRef}" (comissão de recebimento, tombamento pela DAL/PMSE, instrução e emprego operacional).`
+          nome: 'Sugira 1 título técnico direto para projeto da PMSE no setor ' + setorNome + ' (' + form.info.ano + ') em ' + munTxt + '. Ref: ' + form.info.nome,
+          justificativa: 'Redija Justificativa Técnica (2 a 3 parágrafos) para o projeto "' + tituloRef + '" da PMSE (' + form.info.ano + '), setor ' + setorNome + ', abrangendo ' + munTxt,
+          detalhe_local: 'Descreva em 1 parágrafo técnico o plano de distribuição e emprego de "' + tituloRef + '" para ' + setorNome + ' em ' + munTxt,
+          metas: 'Crie 3 metas físicas quantificáveis para "' + tituloRef + '" (' + setorNome + '). Formato por linha:\nMETA: [descricao] | [unidade_medida] | [quantidade] | ETAPA 1: [desc] | ETAPA 2: [desc]',
+          beneficiarios: 'Descreva em 2 tópicos os beneficiários do projeto "' + tituloRef + '". Formato:\nDIRETO: [desc] | [pessoas]\nINDIRETO: [desc] | [pessoas]',
+          riscos: 'Identifique 3 riscos para "' + tituloRef + '" (' + setorNome + '). Formato:\nRISCO 1: [tipo] | [evento] | [mitigacao]\nRISCO 2: [tipo] | [evento] | [mitigacao]',
+          fpp_obj_geral: 'Redija o Objetivo Geral iniciando com verbo no infinitivo para o FPP de "' + tituloRef + '" no eixo ' + form.fpp.area_tematica,
+          fpp_obj_especificos: 'Liste 3 objetivos específicos numerados para o FPP de "' + tituloRef + '" (eixo ' + form.fpp.area_tematica + ')',
+          fpp_justificativa: 'Redija Justificativa Técnica formal Portaria SSP 1998/2025 para FPP "' + tituloRef + '" (eixo ' + form.fpp.area_tematica + ')',
+          fpp_publico_direto: 'Descreva Público-Alvo Direto (policiais militares) para o FPP "' + tituloRef + '"',
+          fpp_publico_indireto: 'Descreva Público-Alvo Indireto (comunidade) para o FPP "' + tituloRef + '"',
+          fpp_resultados: 'Liste em tópicos os Resultados Esperados para o FPP "' + tituloRef + '"',
+          fpp_metas: 'Liste 2 metas numeradas para o FPP de "' + tituloRef + '"',
+          fpp_sustentabilidade: 'Redija Sustentabilidade do projeto para o FPP "' + tituloRef + '", garantindo manutenção pela PMSE',
+          fpp_mensuracao: 'Redija Mensuração dos Resultados com indicadores oficiais para o FPP "' + tituloRef + '"',
+          fpp_pesquisa: 'Redija justificativa conforme Art. 5º da Portaria SSP 1998/2025 comprovando pesquisa de preços para "' + tituloRef + '"',
+          fpp_implementacao: 'Liste em 4 etapas numeradas a Estratégia de Implementação do FPP para "' + tituloRef + '"'
         };
 
-        const res = await api('consultarIaMira', {
-          matricula: user.matricula,
-          prompt: prompts[campo],
-          system_instruction: sys,
-          temperatura: 0.6
-        });
+        const res = await api('consultarIaMira', { matricula: user.matricula, prompt: prompts[campo], system_instruction: sys, temperatura: 0.6 });
 
         if (res.success && res.texto) {
-          const texto = res.texto.trim();
-          if (campo === 'nome') form.info.nome = texto.replace(/^["']|["']$/g, '');
-          else if (campo === 'justificativa') form.info.justificativa = texto;
-          else if (campo === 'detalhe_local') form.info.detalhe_local = texto;
+          const txt = res.texto.trim();
+          if (campo === 'nome') form.info.nome = txt.replace(/^["']|["']$/g, '');
+          else if (campo === 'justificativa') form.info.justificativa = txt;
+          else if (campo === 'detalhe_local') form.info.detalhe_local = txt;
           else if (campo === 'metas') {
-            const linhas = texto.split('\n').filter(l => l.toUpperCase().includes('META:'));
-            linhas.forEach(l => {
-              const semPrefixo = l.replace(/^META:\s*/i, '');
-              const partes = semPrefixo.split('|').map(p => p.trim());
-              if (partes.length >= 3) {
-                const desc = partes[0];
-                const un = partes[1] || 'Unid';
-                const qtd = Number(partes[2].replace(/[^\d]/g, '')) || 10;
+            txt.split('\n').filter(l => l.toUpperCase().includes('META:')).forEach(l => {
+              const p = l.replace(/^META:\s*/i, '').split('|').map(x => x.trim());
+              if (p.length >= 3) {
                 const etapas = [];
-                for (let k = 3; k < partes.length; k++) {
-                  const etapaTexto = partes[k].replace(/^ETAPA\s*\d*:\s*/i, '').trim();
-                  if (etapaTexto) etapas.push({ codigo_etapa: '', descricao: etapaTexto, data_prazo: '' });
+                for (let k = 3; k < p.length; k++) {
+                  const et = p[k].replace(/^ETAPA\s*\d*:\s*/i, '').trim();
+                  if (et) etapas.push({ codigo_etapa: '', descricao: et, data_prazo: '' });
                 }
-                form.metas.push({ codigo_meta: '', descricao: desc, unidade_medida: un, qtd_alvo: qtd, etapas });
+                form.metas.push({ codigo_meta: '', descricao: p[0], unidade_medida: p[1] || 'Unid', qtd_alvo: Number(p[2].replace(/[^\d]/g, '')) || 10, etapas });
               }
             });
             reindexarMetas();
           } else if (campo === 'beneficiarios') {
-            const linhas = texto.split('\n').filter(l => l.includes('|'));
-            linhas.forEach(l => {
-              const partes = l.split('|').map(p => p.trim());
-              const desc = partes[0].replace(/^(DIRETO|INDIRETO):\s*/i, '');
-              const qtd = Number(partes[1]?.replace(/[^\d]/g, '')) || '';
+            txt.split('\n').filter(l => l.includes('|')).forEach(l => {
+              const p = l.split('|').map(x => x.trim());
+              const desc = p[0].replace(/^(DIRETO|INDIRETO):\s*/i, '');
+              const qtd = Number(p[1]?.replace(/[^\d]/g, '')) || '';
               if (desc) form.beneficiarios.push({ descricao: desc, estimativa_publico: qtd });
             });
           } else if (campo === 'riscos') {
-            const linhas = texto.split('\n').filter(l => l.includes('|'));
-            linhas.forEach(l => {
-              const partes = l.replace(/^RISCO\s*\d*:\s*/i, '').split('|').map(p => p.trim());
-              if (partes.length >= 3) {
-                form.riscos.push({
-                  tipo_risco: partes[0] ? `Risco ${partes[0].replace(/^Risco\s*/i, '')}` : 'Risco Operacional',
-                  descricao_evento: partes[1] || '',
-                  acao_mitigacao: partes[2] || '',
-                  nivel_risco: 'Médio'
-                });
-              } else if (partes.length === 2) {
-                form.riscos.push({
-                  tipo_risco: 'Risco Operacional',
-                  descricao_evento: partes[0],
-                  acao_mitigacao: partes[1],
-                  nivel_risco: 'Médio'
-                });
-              }
+            txt.split('\n').filter(l => l.includes('|')).forEach(l => {
+              const p = l.replace(/^RISCO\s*\d*:\s*/i, '').split('|').map(x => x.trim());
+              if (p.length >= 2) form.riscos.push({ tipo_risco: p.length >= 3 ? p[0] : 'Risco Operacional', descricao_evento: p[p.length - 2], acao_mitigacao: p[p.length - 1], nivel_risco: 'Médio' });
             });
+          } else if (campo === 'fpp_pesquisa') form.fpp.pesquisa_precos_obs = txt;
+          else if (form.fpp[campo.replace('fpp_', '')] !== undefined) form.fpp[campo.replace('fpp_', '')] = txt;
+          else {
+            const mapFpp = { fpp_obj_geral: 'objetivo_geral', fpp_obj_especificos: 'objetivos_especificos_txt', fpp_justificativa: 'justificativa_tecnica', fpp_metas: 'metas_txt' };
+            if (mapFpp[campo]) form.fpp[mapFpp[campo]] = txt;
           }
-          // Campos do FPP
-          else if (campo === 'fpp_obj_geral') form.fpp.objetivo_geral = texto;
-          else if (campo === 'fpp_obj_especificos') form.fpp.objetivos_especificos_txt = texto;
-          else if (campo === 'fpp_justificativa') form.fpp.justificativa_tecnica = texto;
-          else if (campo === 'fpp_publico_direto') form.fpp.publico_direto = texto;
-          else if (campo === 'fpp_publico_indireto') form.fpp.publico_indireto = texto;
-          else if (campo === 'fpp_resultados') form.fpp.resultados_esperados = texto;
-          else if (campo === 'fpp_metas') form.fpp.metas_txt = texto;
-          else if (campo === 'fpp_sustentabilidade') form.fpp.sustentabilidade = texto;
-          else if (campo === 'fpp_mensuracao') form.fpp.mensuracao = texto;
-          else if (campo === 'fpp_pesquisa') form.fpp.pesquisa_precos_obs = texto;
-          else if (campo === 'fpp_implementacao') form.fpp.implementacao = texto;
         } else {
-          alert('Falha na IA: ' + (res.message || 'Erro desconhecido.'));
+          alert('Falha na IA: ' + (res.message || 'Erro'));
         }
       } finally {
         iaLoadingCampo.value = '';
       }
     };
 
-    // --- Metas & Etapas ---
     const reindexarMetas = () => {
       form.metas.forEach((m, i) => {
-        m.codigo_meta = `M.${String(i + 1).padStart(2, '0')}`;
-        (m.etapas || []).forEach((e, j) => {
-          e.codigo_etapa = `${m.codigo_meta}.E.${String(j + 1).padStart(2, '0')}`;
-        });
+        m.codigo_meta = 'M.' + String(i + 1).padStart(2, '0');
+        (m.etapas || []).forEach((e, j) => { e.codigo_etapa = m.codigo_meta + '.E.' + String(j + 1).padStart(2, '0'); });
       });
     };
 
     const addMeta = () => {
-      if (!temp.meta.descricao || !temp.meta.qtd_alvo) return alert('Preencha descrição e quantidade alvo.');
-      form.metas.push({
-        codigo_meta: '',
-        descricao: temp.meta.descricao,
-        unidade_medida: temp.meta.unidade_medida,
-        qtd_alvo: Number(temp.meta.qtd_alvo),
-        etapas: []
-      });
-      reindexarMetas();
-      temp.meta.descricao = '';
-      temp.meta.qtd_alvo = '';
+      if (!temp.meta.descricao || !temp.meta.qtd_alvo) return alert('Preencha descrição e alvo.');
+      form.metas.push({ codigo_meta: '', descricao: temp.meta.descricao, unidade_medida: temp.meta.unidade_medida, qtd_alvo: Number(temp.meta.qtd_alvo), etapas: [] });
+      reindexarMetas(); temp.meta.descricao = ''; temp.meta.qtd_alvo = '';
     };
-
-    const removeMeta = (i) => {
-      if (confirm('Excluir meta?')) {
-        form.metas.splice(i, 1);
-        reindexarMetas();
-      }
-    };
-
-    const openEtapas = (i) => {
-      modalMetaIndex.value = i;
-      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEtapasForm')).show();
-    };
-
+    const removeMeta = (i) => { if (confirm('Excluir meta?')) { form.metas.splice(i, 1); reindexarMetas(); } };
+    const openEtapas = (i) => { modalMetaIndex.value = i; etapaEditIdx.value = null; bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEtapasForm')).show(); };
     const addEtapa = () => {
       if (!temp.etapa.descricao || modalMetaIndex.value === null) return;
-      form.metas[modalMetaIndex.value].etapas.push({
-        codigo_etapa: '',
-        descricao: temp.etapa.descricao,
-        data_prazo: temp.etapa.data_prazo || ''
-      });
-      reindexarMetas();
-      temp.etapa.descricao = '';
-      temp.etapa.data_prazo = '';
+      form.metas[modalMetaIndex.value].etapas.push({ codigo_etapa: '', descricao: temp.etapa.descricao, data_prazo: temp.etapa.data_prazo || '' });
+      reindexarMetas(); temp.etapa.descricao = ''; temp.etapa.data_prazo = '';
     };
+    const removeEtapa = (i) => { form.metas[modalMetaIndex.value].etapas.splice(i, 1); reindexarMetas(); };
 
-    const removeEtapa = (i) => {
-      form.metas[modalMetaIndex.value].etapas.splice(i, 1);
-      reindexarMetas();
-    };
-
-    // --- Beneficiários (Texto Livre) ---
     const addBene = () => {
-      if (!temp.bene.descricao.trim()) return alert('Informe a descrição do público beneficiário.');
-      form.beneficiarios.push({
-        descricao: temp.bene.descricao.trim(),
-        estimativa_publico: temp.bene.estimativa_publico ? Number(temp.bene.estimativa_publico) : ''
-      });
-      temp.bene.descricao = '';
-      temp.bene.estimativa_publico = '';
+      if (!temp.bene.descricao.trim()) return alert('Informe o público.');
+      form.beneficiarios.push({ descricao: temp.bene.descricao.trim(), estimativa_publico: temp.bene.estimativa_publico ? Number(temp.bene.estimativa_publico) : '' });
+      temp.bene.descricao = ''; temp.bene.estimativa_publico = '';
     };
-
-    // --- Riscos ---
     const addRisco = () => {
-      if (!temp.risco.descricao_evento || !temp.risco.acao_mitigacao) return alert('Preencha evento e ação de mitigação.');
-      form.riscos.push({ ...temp.risco });
-      temp.risco.descricao_evento = '';
-      temp.risco.acao_mitigacao = '';
+      if (!temp.risco.descricao_evento || !temp.risco.acao_mitigacao) return alert('Preencha evento e mitigação.');
+      form.riscos.push({ ...temp.risco }); temp.risco.descricao_evento = ''; temp.risco.acao_mitigacao = '';
     };
 
-    // --- Orçamento ---
     const mediaCotacoes = (vals) => {
-      const validos = vals.map(v => Number(v || 0)).filter(v => v > 0);
-      return validos.length ? validos.reduce((a, b) => a + b, 0) / validos.length : 0;
+      const v = vals.map(x => Number(x || 0)).filter(x => x > 0);
+      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
     };
 
     const addItemMaterial = () => {
-      const t = temp.mat;
-      if (!t.descricao || !t.quantidade || !t.v1) return alert('Preencha item, quantidade e ao menos o Fornecedor A.');
-      const cotacoes = [
-        { numero_fornecedor: 1, nome_fornecedor: t.f1_nome, cnpj_fornecedor: t.f1_cnpj, valor_cotado: Number(t.v1 || 0) },
-        { numero_fornecedor: 2, nome_fornecedor: t.f2_nome, cnpj_fornecedor: t.f2_cnpj, valor_cotado: Number(t.v2 || 0) },
-        { numero_fornecedor: 3, nome_fornecedor: t.f3_nome, cnpj_fornecedor: t.f3_cnpj, valor_cotado: Number(t.v3 || 0) }
-      ].filter(c => c.valor_cotado > 0 || c.nome_fornecedor);
-
-      const unit = mediaCotacoes([t.v1, t.v2, t.v3]);
-      const qtd = Number(t.quantidade);
-      form.orcamento.itens.push({
-        categoria_item: 'MATERIAL',
-        codigo_natureza: t.codigo_natureza,
-        descricao: t.descricao,
-        detalhe_complementar: t.detalhe_complementar,
-        quantidade: qtd,
-        valor_unitario: Math.round(unit * 100) / 100,
-        valor_planejado_total: Math.round(unit * qtd * 100) / 100,
-        cotacoes
-      });
+      const t = temp.mat; if (!t.descricao || !t.quantidade || !t.v1) return alert('Preencha item, quantidade e Fornecedor A.');
+      const cotacoes = [{ numero_fornecedor: 1, nome_fornecedor: t.f1_nome, cnpj_fornecedor: t.f1_cnpj, valor_cotado: Number(t.v1 || 0) }, { numero_fornecedor: 2, nome_fornecedor: t.f2_nome, cnpj_fornecedor: t.f2_cnpj, valor_cotado: Number(t.v2 || 0) }, { numero_fornecedor: 3, nome_fornecedor: t.f3_nome, cnpj_fornecedor: t.f3_cnpj, valor_cotado: Number(t.v3 || 0) }].filter(c => c.valor_cotado > 0 || c.nome_fornecedor);
+      const unit = mediaCotacoes([t.v1, t.v2, t.v3]); const qtd = Number(t.quantidade);
+      form.orcamento.itens.push({ categoria_item: 'MATERIAL', codigo_natureza: t.codigo_natureza, descricao: t.descricao, detalhe_complementar: t.detalhe_complementar, quantidade: qtd, valor_unitario: Math.round(unit * 100) / 100, valor_planejado_total: Math.round(unit * qtd * 100) / 100, cotacoes });
       Object.assign(temp.mat, { descricao: '', detalhe_complementar: '', codigo_natureza: '', quantidade: 1, f1_nome: '', f1_cnpj: '', v1: '', f2_nome: '', f2_cnpj: '', v2: '', f3_nome: '', f3_cnpj: '', v3: '' });
     };
 
     const addItemServico = () => {
-      const t = temp.serv;
-      if (!t.descricao || !t.v1) return alert('Preencha descrição do serviço e ao menos o Prestador A.');
-      const cotacoes = [
-        { numero_fornecedor: 1, nome_fornecedor: t.f1_nome, cnpj_fornecedor: t.f1_cnpj, valor_cotado: Number(t.v1 || 0) },
-        { numero_fornecedor: 2, nome_fornecedor: t.f2_nome, cnpj_fornecedor: t.f2_cnpj, valor_cotado: Number(t.v2 || 0) },
-        { numero_fornecedor: 3, nome_fornecedor: t.f3_nome, cnpj_fornecedor: t.f3_cnpj, valor_cotado: Number(t.v3 || 0) }
-      ].filter(c => c.valor_cotado > 0 || c.nome_fornecedor);
-
+      const t = temp.serv; if (!t.descricao || !t.v1) return alert('Preencha serviço e Prestador A.');
+      const cotacoes = [{ numero_fornecedor: 1, nome_fornecedor: t.f1_nome, cnpj_fornecedor: t.f1_cnpj, valor_cotado: Number(t.v1 || 0) }, { numero_fornecedor: 2, nome_fornecedor: t.f2_nome, cnpj_fornecedor: t.f2_cnpj, valor_cotado: Number(t.v2 || 0) }, { numero_fornecedor: 3, nome_fornecedor: t.f3_nome, cnpj_fornecedor: t.f3_cnpj, valor_cotado: Number(t.v3 || 0) }].filter(c => c.valor_cotado > 0 || c.nome_fornecedor);
       const unit = mediaCotacoes([t.v1, t.v2, t.v3]);
-      form.orcamento.itens.push({
-        categoria_item: 'SERVICO',
-        codigo_natureza: t.codigo_natureza,
-        descricao: t.descricao,
-        detalhe_complementar: t.detalhe_complementar,
-        quantidade: 1,
-        valor_unitario: Math.round(unit * 100) / 100,
-        valor_planejado_total: Math.round(unit * 100) / 100,
-        cotacoes
-      });
+      form.orcamento.itens.push({ categoria_item: 'SERVICO', codigo_natureza: t.codigo_natureza, descricao: t.descricao, detalhe_complementar: t.detalhe_complementar, quantidade: 1, valor_unitario: Math.round(unit * 100) / 100, valor_planejado_total: Math.round(unit * 100) / 100, cotacoes });
       Object.assign(temp.serv, { descricao: '', detalhe_complementar: '', codigo_natureza: '', f1_nome: '', f1_cnpj: '', v1: '', f2_nome: '', f2_cnpj: '', v2: '', f3_nome: '', f3_cnpj: '', v3: '' });
     };
 
     const addItemHoraAula = () => {
-      const t = temp.ha;
-      if (!t.disc || !t.horas) return alert('Preencha disciplina e carga horária.');
-      const instr = aux.titulacoes.find(x => x.valor === Number(t.instrVal));
-      const mon = Number(t.monVal) > 0 ? aux.titulacoes.find(x => x.valor === Number(t.monVal)) : null;
-      const valorHora = Number(t.instrVal) + Number(t.monVal || 0);
-      const qtd = Number(t.horas);
-      form.orcamento.itens.push({
-        categoria_item: 'HORA_AULA',
-        codigo_natureza: t.codigo_natureza,
-        descricao: t.disc,
-        detalhe_complementar: `Instrutor: ${instr?.nome || ''} | Monitor: ${mon ? mon.nome : 'Sem Monitor'}`,
-        quantidade: qtd,
-        valor_unitario: valorHora,
-        valor_planejado_total: Math.round(valorHora * qtd * 100) / 100,
-        cotacoes: []
-      });
+      const t = temp.ha; if (!t.disc || !t.horas) return alert('Preencha disciplina e horas.');
+      const instr = aux.titulacoes.find(x => x.valor === Number(t.instrVal)); const mon = Number(t.monVal) > 0 ? aux.titulacoes.find(x => x.valor === Number(t.monVal)) : null;
+      const vHora = Number(t.instrVal) + Number(t.monVal || 0); const qtd = Number(t.horas);
+      form.orcamento.itens.push({ categoria_item: 'HORA_AULA', codigo_natureza: t.codigo_natureza, descricao: t.disc, detalhe_complementar: 'Instrutor: ' + (instr ? instr.nome : '') + ' | Mon: ' + (mon ? mon.nome : 'Nenhum'), quantidade: qtd, valor_unitario: vHora, valor_planejado_total: Math.round(vHora * qtd * 100) / 100, cotacoes: [] });
       temp.ha.disc = ''; temp.ha.horas = '';
     };
 
     const addItemRecorrente = () => {
-      const t = temp.rec;
-      if (!t.desc || !t.valor) return alert('Preencha descrição e valor.');
-      const mult = t.freq === 'Mensal' ? 12 : (t.freq === 'Semestral' ? 2 : 1);
-      const val = Number(t.valor);
-      form.orcamento.itens.push({
-        categoria_item: 'RECORRENTE',
-        codigo_natureza: t.codigo_natureza,
-        descricao: t.desc,
-        detalhe_complementar: t.freq,
-        quantidade: mult,
-        valor_unitario: val,
-        valor_planejado_total: Math.round(val * mult * 100) / 100,
-        cotacoes: []
-      });
+      const t = temp.rec; if (!t.desc || !t.valor) return alert('Preencha descrição e valor.');
+      const mult = t.freq === 'Mensal' ? 12 : (t.freq === 'Semestral' ? 2 : 1); const val = Number(t.valor);
+      form.orcamento.itens.push({ categoria_item: 'RECORRENTE', codigo_natureza: t.codigo_natureza, descricao: t.desc, detalhe_complementar: t.freq, quantidade: mult, valor_unitario: val, valor_planejado_total: Math.round(val * mult * 100) / 100, cotacoes: [] });
       temp.rec.desc = ''; temp.rec.valor = '';
     };
 
     const addItemIfv = () => {
-      const p = aux.postos[temp.ifv.postoIdx];
-      if (!temp.ifv.qtd || Number(temp.ifv.qtd) <= 0) return alert('Informe a quantidade de policiais.');
-      const qtd = Number(temp.ifv.qtd);
-      const eventos = Number(form.orcamento.visivel.ifv_num_eventos || 1);
-      form.orcamento.itens.push({
-        categoria_item: 'IFV',
-        codigo_natureza: temp.ifv.codigo_natureza,
-        descricao: `IFV - ${p.nome}`,
-        detalhe_complementar: `${eventos} evento(s)`,
-        quantidade: qtd,
-        valor_unitario: p.valor,
-        valor_planejado_total: 0,
-        cotacoes: []
-      });
+      const p = aux.postos[temp.ifv.postoIdx]; if (!temp.ifv.qtd || Number(temp.ifv.qtd) <= 0) return alert('Informe quantidade.');
+      const qtd = Number(temp.ifv.qtd); const ev = Number(form.orcamento.visivel.ifv_num_eventos || 1);
+      form.orcamento.itens.push({ categoria_item: 'IFV', codigo_natureza: temp.ifv.codigo_natureza, descricao: 'IFV - ' + p.nome, detalhe_complementar: ev + ' evento(s)', quantidade: qtd, valor_unitario: p.valor, valor_planejado_total: 0, cotacoes: [] });
       temp.ifv.qtd = 0;
     };
 
     const addItemDiaria = () => {
-      const t = temp.dia;
-      if (!t.desc || !t.qtd || !t.valor) return alert('Preencha motivo, quantidade de diárias e valor unitário.');
-      const qtd = Number(t.qtd);
-      const val = Number(t.valor);
-      form.orcamento.itens.push({
-        categoria_item: 'DIARIA',
-        codigo_natureza: t.codigo_natureza,
-        descricao: t.desc,
-        detalhe_complementar: t.tipo,
-        quantidade: qtd,
-        valor_unitario: val,
-        valor_planejado_total: Math.round(qtd * val * 100) / 100,
-        cotacoes: []
-      });
+      const t = temp.dia; if (!t.desc || !t.qtd || !t.valor) return alert('Preencha motivo, diárias e valor.');
+      const qtd = Number(t.qtd); const val = Number(t.valor);
+      form.orcamento.itens.push({ categoria_item: 'DIARIA', codigo_natureza: t.codigo_natureza, descricao: t.desc, detalhe_complementar: t.tipo, quantidade: qtd, valor_unitario: val, valor_planejado_total: Math.round(qtd * val * 100) / 100, cotacoes: [] });
       temp.dia.desc = ''; temp.dia.qtd = ''; temp.dia.valor = '';
     };
 
-    const itensPorCategoria = (cat) => form.orcamento.itens
-      .map((item, idx) => ({ ...item, _idx: idx }))
-      .filter(i => i.categoria_item === cat);
-
+    const itensPorCategoria = (cat) => form.orcamento.itens.map((item, idx) => ({ ...item, _idx: idx })).filter(i => i.categoria_item === cat);
     const removerItemOrc = (idx) => form.orcamento.itens.splice(idx, 1);
-
-    const calcularTotalItemExibicao = (item) => {
-      if (item.categoria_item === 'IFV') {
-        return Number(item.valor_unitario) * Number(item.quantidade) * Number(form.orcamento.visivel.ifv_num_eventos || 1);
-      }
-      return Number(item.valor_planejado_total || (Number(item.valor_unitario) * Number(item.quantidade)));
-    };
+    const calcularTotalItemExibicao = (item) => item.categoria_item === 'IFV' ? Number(item.valor_unitario) * Number(item.quantidade) * Number(form.orcamento.visivel.ifv_num_eventos || 1) : Number(item.valor_planejado_total || (Number(item.valor_unitario) * Number(item.quantidade)));
 
     const resumoFinanceiro = Vue.computed(() => {
-      const soma = (cat) => form.orcamento.itens
-        .filter(i => i.categoria_item === cat)
-        .reduce((acc, i) => acc + calcularTotalItemExibicao(i), 0);
-      const mat = soma('MATERIAL'), serv = soma('SERVICO'), ha = soma('HORA_AULA'),
-            rec = soma('RECORRENTE'), ifv = soma('IFV'), dia = soma('DIARIA');
+      const soma = (cat) => form.orcamento.itens.filter(i => i.categoria_item === cat).reduce((acc, i) => acc + calcularTotalItemExibicao(i), 0);
+      const mat = soma('MATERIAL'), serv = soma('SERVICO'), ha = soma('HORA_AULA'), rec = soma('RECORRENTE'), ifv = soma('IFV'), dia = soma('DIARIA');
       return { mat, serv, ha, rec, ifv, dia, total: mat + serv + ha + rec + ifv + dia };
     });
 
-    // --- FPPs Disponíveis para Vínculo Existente ---
     const carregarFppsDisponiveis = async () => {
       loadingFpps.value = true;
       try {
@@ -583,51 +347,33 @@ window.MiraViews.IniciativaFormView = {
         loadingFpps.value = false;
       }
     };
+    const fppSelecionadaObj = Vue.computed(() => fppsExistentes.value.find(f => f.id_fpp === form.info.id_fpp) || null);
 
-    const fppSelecionadaObj = Vue.computed(() =>
-      fppsExistentes.value.find(f => f.id_fpp === form.info.id_fpp) || null
-    );
-
-    // --- Anexos e Envio ---
     const fileToBase64 = (file) => new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.readAsDataURL(file);
-      r.onload = () => resolve(r.result);
-      r.onerror = reject;
+      const r = new FileReader(); r.readAsDataURL(file); r.onload = () => resolve(r.result); r.onerror = reject;
     });
-
     const handleFileSelect = (e) => { temp.anexo.arquivo = e.target.files[0] || null; };
 
     const adicionarAnexoPendente = () => {
       if (!temp.anexo.arquivo) return alert('Selecione um arquivo.');
       if (temp.anexo.arquivo.size > 20 * 1024 * 1024) return alert('Arquivo excede 20 MB.');
-      anexosPendentes.value.push({
-        file: temp.anexo.arquivo,
-        file_name: temp.anexo.arquivo.name,
-        file_desc: temp.anexo.desc || temp.anexo.arquivo.name
-      });
-      temp.anexo.desc = '';
-      temp.anexo.arquivo = null;
-      const el = document.getElementById('inputAnexoProposta');
-      if (el) el.value = '';
+      anexosPendentes.value.push({ file: temp.anexo.arquivo, file_name: temp.anexo.arquivo.name, file_desc: temp.anexo.desc || temp.anexo.arquivo.name });
+      temp.anexo.desc = ''; temp.anexo.arquivo = null;
+      const el = document.getElementById('inputAnexoProposta'); if (el) el.value = '';
     };
 
     const nav = (dir) => {
       window.scrollTo(0, 0);
+      metaEditIdx.value = null; riscoEditIdx.value = null; beneEditIdx.value = null;
       if (dir === 1) {
         if (step.value === 1) {
           if (!form.info.nome.trim()) return alert('O Nome do Projeto é obrigatório.');
-          if (!form.info.id_setor_responsavel) return alert('Selecione o Setor Responsável (Executor Principal).');
+          if (!form.info.id_setor_responsavel) return alert('Selecione o Setor Responsável.');
           if (!form.municipios.length) return alert('Selecione ao menos um Município ou Abrangência Estadual.');
         }
-        if (step.value === 2 && !form.info.justificativa.trim()) {
-          return alert('A Justificativa Técnica é obrigatória.');
-        }
-        if (step.value === 3 && !form.metas.length) {
-          return alert('Cadastre pelo menos uma Meta.');
-        }
+        if (step.value === 2 && !form.info.justificativa.trim()) return alert('A Justificativa Técnica é obrigatória.');
+        if (step.value === 3 && !form.metas.length) return alert('Cadastre ao menos uma Meta.');
         if (step.value === 6) {
-          // Prepara a sincronização de dados pré-preenchidos para o FPP (Passo 7)
           if (!form.fpp.titulo_projeto) form.fpp.titulo_projeto = form.info.nome;
           if (!form.fpp.justificativa_tecnica) form.fpp.justificativa_tecnica = form.info.justificativa;
           carregarFppsDisponiveis();
@@ -644,66 +390,29 @@ window.MiraViews.IniciativaFormView = {
       try {
         let idFppFinal = form.info.id_fpp;
 
-        // Se escolheu Fundo a Fundo e preencheu o formulário FPP oficial completo:
         if (form.fundo_tipo_escolha === 'Fundo a Fundo' && form.fpp_modo === 'NOVO') {
-          const fppObjGeral = form.fpp.objetivo_geral || `Executar o projeto ${form.info.nome} no âmbito do Fundo a Fundo SSP.`;
+          const fppObjGeral = form.fpp.objetivo_geral || ('Executar o projeto ' + form.info.nome + ' no Fundo a Fundo SSP.');
           const fppJust = form.fpp.justificativa_tecnica || form.info.justificativa;
 
-          const objetivosParsed = (form.fpp.objetivos_especificos_txt || '')
-            .split('\n').map(l => l.trim()).filter(Boolean)
-            .map((l, idx) => ({ ordem: idx + 1, descricao_objetivo: l.replace(/^\d+[\.\)\-]\s*/, '') }));
-
-          const metasParsed = (form.fpp.metas_txt || '')
-            .split('\n').map(l => l.trim()).filter(Boolean)
-            .map((l, idx) => ({
-              codigo_meta: `M.${String(idx + 1).padStart(2, '0')}`,
-              descricao_meta: l.replace(/^\d+[\.\)\-]\s*/, ''),
-              indicador: 'Conforme FPP',
-              unidade_medida: 'Unid',
-              quantidade_prevista: 1
-            }));
-
-          const locaisParsed = form.fpp.locais
-            .filter(l => l.item || l.endereco)
-            .map(l => ({ item_material: l.item, quantidade: l.quantidade, endereco_local: l.endereco }));
-
-          const orcamentoFppParsed = form.fpp.orcamento
-            .filter(i => i.nome && Number(i.quantidade) > 0)
-            .map(i => ({
-              categoria_item: String(i.natureza).startsWith('4.4.90') ? 'INVESTIMENTO' : 'CUSTEIO',
-              codigo_natureza: String(i.natureza).startsWith('4.4.90') ? '4490' : '3390',
-              descricao_item: i.nome,
-              especificacao_sucinta: i.descricao,
-              marca_referencia: i.marca,
-              unidade_medida: 'Unid',
-              quantidade: Number(i.quantidade || 1),
-              valor_unitario: Number(i.unitario || 0)
-            }));
+          const objetivosParsed = (form.fpp.objetivos_especificos_txt || '').split('\n').map(l => l.trim()).filter(Boolean).map((l, idx) => ({ ordem: idx + 1, descricao_objetivo: l.replace(/^\d+[\.\)\-]\s*/, '') }));
+          const metasParsed = (form.fpp.metas_txt || '').split('\n').map(l => l.trim()).filter(Boolean).map((l, idx) => ({ codigo_meta: 'M.' + String(idx + 1).padStart(2, '0'), descricao_meta: l.replace(/^\d+[\.\)\-]\s*/, ''), indicador: 'Conforme FPP', unidade_medida: 'Unid', quantidade_prevista: 1 }));
+          const locaisParsed = form.fpp.locais.filter(l => l.item || l.endereco).map(l => ({ item_material: l.item, quantidade: l.quantidade, endereco_local: l.endereco }));
+          const orcamentoFppParsed = form.fpp.orcamento.filter(i => i.nome && Number(i.quantidade) > 0).map(i => ({
+            categoria_item: String(i.natureza).startsWith('4.4.90') ? 'INVESTIMENTO' : 'CUSTEIO',
+            codigo_natureza: String(i.natureza).startsWith('4.4.90') ? '4490' : '3390',
+            descricao_item: i.nome, especificacao_sucinta: i.descricao, marca_referencia: i.marca, unidade_medida: 'Unid',
+            quantidade: Number(i.quantidade || 1), valor_unitario: Number(i.unitario || 0)
+          }));
 
           const resFpp = await api('salvarPropostaFPP', {
-            matricula_proponente: user.matricula,
-            ano: Number(form.info.ano),
-            area_tematica: form.fpp.area_tematica,
-            titulo_projeto: form.fpp.titulo_projeto || form.info.nome,
-            orgao_instituicao: form.fpp.orgao_instituicao,
-            nome_proponente: form.fpp.nome_proponente,
-            unidade_proponente: form.fpp.unidade_proponente,
-            cargo_funcao: form.fpp.cargo_funcao,
-            telefone_contato: form.fpp.telefone_contato,
-            email_contato: form.fpp.email_contato,
-            justificativa_tecnica: fppJust,
-            objetivo_geral: fppObjGeral,
-            publico_direto: form.fpp.publico_direto,
-            publico_indireto: form.fpp.publico_indireto,
-            resultados_esperados: form.fpp.resultados_esperados,
-            sustentabilidade: form.fpp.sustentabilidade,
-            mensuracao: form.fpp.mensuracao,
-            pesquisa_precos_obs: form.fpp.pesquisa_precos_obs,
-            implementacao: form.fpp.implementacao,
-            objetivos_especificos: objetivosParsed,
-            metas_entregas: metasParsed,
-            locais: locaisParsed,
-            orcamento_itens: orcamentoFppParsed
+            matricula_proponente: user.matricula, ano: Number(form.info.ano), area_tematica: form.fpp.area_tematica,
+            titulo_projeto: form.fpp.titulo_projeto || form.info.nome, orgao_instituicao: form.fpp.orgao_instituicao,
+            nome_proponente: form.fpp.nome_proponente, unidade_proponente: form.fpp.unidade_proponente, cargo_funcao: form.fpp.cargo_funcao,
+            telefone_contato: form.fpp.telefone_contato, email_contato: form.fpp.email_contato, justificativa_tecnica: fppJust,
+            objetivo_geral: fppObjGeral, publico_direto: form.fpp.publico_direto, publico_indireto: form.fpp.publico_indireto,
+            resultados_esperados: form.fpp.resultados_esperados, sustentabilidade: form.fpp.sustentabilidade, mensuracao: form.fpp.mensuracao,
+            pesquisa_precos_obs: form.fpp.pesquisa_precos_obs, implementacao: form.fpp.implementacao,
+            objetivos_especificos: objetivosParsed, metas_entregas: metasParsed, locais: locaisParsed, orcamento_itens: orcamentoFppParsed
           });
 
           if (!resFpp.success) throw new Error(resFpp.message || 'Erro ao protocolar FPP.');
@@ -711,13 +420,9 @@ window.MiraViews.IniciativaFormView = {
           finalProtocoloFpp.value = resFpp.numero_protocolo;
         }
 
-        // Submissão da Iniciativa (com id_fpp vinculado no banco)
         const payload = {
           matricula_criador: user.matricula,
-          info: {
-            ...form.info,
-            id_fpp: form.fundo_tipo_escolha === 'Fundo a Fundo' ? idFppFinal : ''
-          },
+          info: { ...form.info, id_fpp: form.fundo_tipo_escolha === 'Fundo a Fundo' ? idFppFinal : '' },
           municipios: form.municipios.map(m => ({ codigo_ibge: m.codigo_ibge, abrangencia_estadual: m.abrangencia_estadual })),
           setores_colaboradores: form.setores_colaboradores.map(s => ({ id_setor: s.id_setor, papel: s.papel })),
           beneficiarios: form.beneficiarios.map(b => ({ id_beneficiario: b.descricao, estimativa_publico: b.estimativa_publico })),
@@ -730,17 +435,9 @@ window.MiraViews.IniciativaFormView = {
         const res = await api('salvarPropostaIniciativa', payload);
         if (!res.success) throw new Error(res.message || 'Erro ao salvar proposta.');
 
-        // Upload de Anexos
         for (const item of anexosPendentes.value) {
           const base64 = await fileToBase64(item.file);
-          await api('adicionarAnexoDrive', {
-            matricula_autor: user.matricula,
-            tipo_pai: 'INICIATIVA',
-            id_pai: res.id_iniciativa,
-            file_data: base64,
-            file_name: item.file_name,
-            file_desc: item.file_desc
-          });
+          await api('adicionarAnexoDrive', { matricula_autor: user.matricula, tipo_pai: 'INICIATIVA', id_pai: res.id_iniciativa, file_data: base64, file_name: item.file_name, file_desc: item.file_desc });
         }
 
         finalId.value = res.id_iniciativa;
@@ -760,14 +457,13 @@ window.MiraViews.IniciativaFormView = {
       finalProtocoloFpp.value = '';
     };
 
-    Vue.onMounted(() => {
-      carregarFppsDisponiveis();
-    });
+    Vue.onMounted(carregarFppsDisponiveis);
 
     return {
       step, submissionStatus, finalId, finalProtocoloFpp, iaLoadingCampo, form, aux, temp, initialData, utils,
-      modalMetaIndex, anexosPendentes, fppsExistentes, loadingFpps, areasFpp,
+      modalMetaIndex, anexosPendentes, fppsExistentes, loadingFpps, areasFpp, secoesFpp,
       fppSelecionadaObj, fppTotalInvestimento, fppTotalCusteio, fppTotalGeral,
+      metaEditIdx, etapaEditIdx, riscoEditIdx, beneEditIdx,
       formatSetor, setorRespObj, setoresDisponiveisColab, addSetorColab,
       eixosDoAno, objetivosDoEixo, onAnoChange, onEixoChange,
       addMunicipio, sugerirComIA,
@@ -782,27 +478,22 @@ window.MiraViews.IniciativaFormView = {
   },
   template: `
     <div>
-      <!-- TELA DE SUCESSO -->
       <div v-if="submissionStatus === 'success'" class="text-center py-5">
         <div class="card shadow border-0 p-5 mx-auto" style="max-width: 620px; border-radius: 14px;">
           <div class="mb-3 text-success"><i class="bi bi-check-circle-fill" style="font-size: 4rem;"></i></div>
           <h2 class="fw-bold text-success mb-2">Proposta Gravada com Sucesso!</h2>
           <p class="lead mb-2">ID do Projeto: <strong class="bg-light px-2 py-1 border rounded">{{ finalId }}</strong></p>
-          <p v-if="finalProtocoloFpp" class="text-primary fw-bold mb-3">
-            <i class="bi bi-file-earmark-check me-1"></i> FPP Protocolado Oficialmente: {{ finalProtocoloFpp }}
-          </p>
-          <p class="text-muted mb-4">Dados gravados e vinculados no banco de dados normalizado Db_Mira da AEPLAN/PMSE.</p>
+          <p v-if="finalProtocoloFpp" class="text-primary fw-bold mb-3"><i class="bi bi-file-earmark-check me-1"></i> FPP Protocolado: {{ finalProtocoloFpp }}</p>
+          <p class="text-muted mb-4">Dados gravados e vinculados no banco de dados normalizado Db_Mira.</p>
           <button class="btn btn-primary btn-lg fw-bold" @click="novaProposta">Cadastrar Nova Proposta</button>
         </div>
       </div>
 
-      <!-- TELA DE ENVIO -->
       <div v-else-if="submissionStatus === 'sending'" class="text-center py-5">
         <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;"></div>
         <h4 class="text-primary fw-bold">Gravando proposta e vinculando ao banco...</h4>
       </div>
 
-      <!-- WIZARD EM 8 PASSOS -->
       <div v-else class="card shadow border-0 mb-5" style="border-radius: 14px;">
         <div class="card-header bg-white py-3 sticky-top shadow-sm" style="z-index: 10;">
           <div class="d-flex justify-content-between align-items-center mb-2">
@@ -810,9 +501,9 @@ window.MiraViews.IniciativaFormView = {
               {{ [
                 '1. Identificação & Setores',
                 '2. Estratégia & Justificativa (IA)',
-                '3. Metas e Etapas (IA)',
-                '4. Beneficiários (Texto Livre)',
-                '5. Gestão de Riscos (IA)',
+                '3. Metas e Etapas (IA & Editável)',
+                '4. Beneficiários (Texto Livre & Editável)',
+                '5. Gestão de Riscos (IA & Editável)',
                 '6. Orçamento Detalhado',
                 '7. Formulário Oficial FPP (Portaria SSP 1998/2025)',
                 '8. Anexos e Revisão Geral'
@@ -826,7 +517,7 @@ window.MiraViews.IniciativaFormView = {
         </div>
 
         <div class="card-body p-3 p-md-4">
-          <!-- ETAPA 1: IDENTIFICAÇÃO E SETORES -->
+          <!-- ETAPA 1 -->
           <div v-if="step === 1">
             <div class="mb-3">
               <div class="d-flex justify-content-between align-items-center mb-1">
@@ -850,15 +541,11 @@ window.MiraViews.IniciativaFormView = {
                 <label class="fw-bold text-primary">Setor Responsável (Executor Principal) *</label>
                 <select v-model="form.info.id_setor_responsavel" class="form-select border-primary">
                   <option value="">Selecione o setor dono do projeto...</option>
-                  <option v-for="s in initialData.setores" :key="s.id_setor" :value="s.id_setor">
-                    {{ formatSetor(s) }}
-                  </option>
+                  <option v-for="s in initialData.setores" :key="s.id_setor" :value="s.id_setor">{{ formatSetor(s) }}</option>
                 </select>
-                <small class="text-muted">Unidade que coordenará a execução técnica da iniciativa.</small>
               </div>
             </div>
 
-            <!-- Abrangência Territorial -->
             <div class="card bg-light border-0 p-3 mb-3">
               <label class="fw-bold mb-2">Abrangência Territorial (Municípios) *</label>
               <div class="form-check mb-2">
@@ -880,25 +567,17 @@ window.MiraViews.IniciativaFormView = {
               </div>
             </div>
 
-            <!-- Setores Colaboradores -->
             <div class="card border p-3 mb-3">
               <label class="fw-bold mb-1">Setores Colaboradores (Apoio e Parcerias)</label>
-              <small class="text-muted d-block mb-2">Adicione outros setores da PMSE envolvidos no projeto.</small>
               <div class="row g-2 align-items-center mb-2">
                 <div class="col-md-7">
                   <select v-model="aux.setorColabTemp" class="form-select form-select-sm">
                     <option value="">Selecione o setor de apoio...</option>
-                    <option v-for="s in setoresDisponiveisColab" :key="s.id_setor" :value="s.id_setor">
-                      {{ formatSetor(s) }}
-                    </option>
+                    <option v-for="s in setoresDisponiveisColab" :key="s.id_setor" :value="s.id_setor">{{ formatSetor(s) }}</option>
                   </select>
                 </div>
-                <div class="col-md-3">
-                  <input v-model="aux.papelColabTemp" class="form-control form-control-sm" placeholder="Papel / Atribuição">
-                </div>
-                <div class="col-md-2">
-                  <button class="btn btn-sm btn-outline-secondary w-100 fw-bold" type="button" @click="addSetorColab">+ Adicionar</button>
-                </div>
+                <div class="col-md-3"><input v-model="aux.papelColabTemp" class="form-control form-control-sm" placeholder="Papel / Atribuição"></div>
+                <div class="col-md-2"><button class="btn btn-sm btn-outline-secondary w-100 fw-bold" type="button" @click="addSetorColab">+ Adicionar</button></div>
               </div>
               <div class="d-flex flex-wrap gap-1" v-if="form.setores_colaboradores.length">
                 <span v-for="(s, i) in form.setores_colaboradores" :key="i" class="badge bg-secondary p-2">
@@ -909,7 +588,6 @@ window.MiraViews.IniciativaFormView = {
               <small v-else class="text-muted fst-italic">Nenhum setor colaborador adicionado.</small>
             </div>
 
-            <!-- Detalhe do Local -->
             <div>
               <div class="d-flex justify-content-between align-items-center mb-1">
                 <label class="fw-bold">Detalhamento do Local / Emprego Operacional</label>
@@ -918,11 +596,11 @@ window.MiraViews.IniciativaFormView = {
                   <i v-else class="bi bi-stars me-1"></i> Sugerir com IA
                 </button>
               </div>
-              <textarea v-model="form.info.detalhe_local" class="form-control" rows="2" placeholder="Unidades, batalhões, sedes ou regiões onde o projeto será implantado"></textarea>
+              <textarea v-model="form.info.detalhe_local" class="form-control" rows="2" placeholder="Unidades, batalhões ou regiões onde o projeto será implantado"></textarea>
             </div>
           </div>
 
-          <!-- ETAPA 2: ESTRATÉGIA & JUSTIFICATIVA -->
+          <!-- ETAPA 2 -->
           <div v-if="step === 2">
             <div class="row g-3 mb-4">
               <div class="col-md-6">
@@ -945,26 +623,21 @@ window.MiraViews.IniciativaFormView = {
               <label class="fw-bold m-0">Justificativa Técnica *</label>
               <button type="button" class="btn btn-sm btn-outline-primary fw-bold" @click="sugerirComIA('justificativa')" :disabled="!!iaLoadingCampo">
                 <span v-if="iaLoadingCampo==='justificativa'" class="spinner-border spinner-border-sm me-1"></span>
-                <i v-else class="bi bi-stars me-1"></i> {{ iaLoadingCampo==='justificativa' ? 'Redigindo...' : 'Sugerir / Redigir com IA' }}
+                <i v-else class="bi bi-stars me-1"></i> {{ iaLoadingCampo==='justificativa' ? 'Redigindo...' : 'Sugerir com IA' }}
               </button>
             </div>
-            <textarea v-model="form.info.justificativa" class="form-control" rows="8" placeholder="Fundamente a necessidade técnica, operacional e o impacto da iniciativa..."></textarea>
+            <textarea v-model="form.info.justificativa" class="form-control" rows="8" placeholder="Fundamente a necessidade técnica e o impacto da iniciativa..."></textarea>
           </div>
 
-          <!-- ETAPA 3: METAS E ETAPAS (COM GUIA E IA) -->
+          <!-- ETAPA 3 -->
           <div v-if="step === 3">
-            <!-- Guia de Ajuda para Definição de Metas e Etapas -->
             <div class="alert alert-light border border-info shadow-sm mb-3">
               <div class="d-flex align-items-start gap-2">
                 <i class="bi bi-lightbulb-fill text-info fs-5 mt-1"></i>
                 <div class="small">
                   <strong>Guia Prático PMSE — Como definir Metas e Etapas:</strong>
-                  <div class="mt-1">
-                    • <strong>Meta (O que e quanto entregar):</strong> O resultado final mensurável e quantitativo (Ex: <em>"Adquirir 30 viaturas 4x4"</em> ou <em>"Capacitar 120 policiais"</em>).
-                  </div>
-                  <div>
-                    • <strong>Etapa (Como e quando fazer):</strong> Os marcos temporais críticos indispensáveis para atingir a meta (Ex: <em>"Elaborar Termo de Referência"</em>, <em>"Homologar licitação"</em>, <em>"Vistoriar e tombar na DAL"</em>).
-                  </div>
+                  <div class="mt-1">• <strong>Meta:</strong> Resultado final quantitativo (Ex: <em>"Adquirir 30 viaturas 4x4"</em>).</div>
+                  <div>• <strong>Etapa:</strong> Marcos críticos para atingir a meta (Ex: <em>"Elaborar Termo de Referência"</em>).</div>
                 </div>
               </div>
             </div>
@@ -972,7 +645,7 @@ window.MiraViews.IniciativaFormView = {
             <div class="d-flex justify-content-between align-items-center mb-3">
               <div>
                 <h6 class="fw-bold m-0">Metas Físicas e Etapas do Projeto</h6>
-                <small class="text-muted">Cadastre manualmente ou peça à IA para sugerir com base nos dados do projeto.</small>
+                <small class="text-muted">Gere com a IA e edite no botão de lápis quando desejar.</small>
               </div>
               <button type="button" class="btn btn-sm btn-outline-primary fw-bold" @click="sugerirComIA('metas')" :disabled="!!iaLoadingCampo">
                 <span v-if="iaLoadingCampo==='metas'" class="spinner-border spinner-border-sm me-1"></span>
@@ -983,7 +656,7 @@ window.MiraViews.IniciativaFormView = {
             <div class="card border shadow-sm mb-4">
               <div class="card-body">
                 <div class="row g-2 align-items-end">
-                  <div class="col-md-5"><label class="small fw-bold">Descrição da Meta</label><input v-model="temp.meta.descricao" class="form-control" placeholder="Ex: Adquirir e colocar em carga 50 coletes balísticos"></div>
+                  <div class="col-md-5"><label class="small fw-bold">Descrição da Meta</label><input v-model="temp.meta.descricao" class="form-control" placeholder="Ex: Adquirir 50 coletes balísticos"></div>
                   <div class="col-md-3"><label class="small fw-bold">Unidade</label>
                     <select v-model="temp.meta.unidade_medida" class="form-select">
                       <option value="Unid">Unidade (Físico)</option>
@@ -999,18 +672,31 @@ window.MiraViews.IniciativaFormView = {
 
             <div v-if="form.metas.length" class="table-responsive border rounded">
               <table class="table table-hover align-middle mb-0">
-                <thead class="table-light"><tr><th style="width:60px">Cód</th><th>Descrição</th><th class="text-center" style="width:110px">Alvo</th><th class="text-center" style="width:140px">Etapas</th><th style="width:50px"></th></tr></thead>
+                <thead class="table-light"><tr><th style="width:60px">Cód</th><th>Descrição</th><th class="text-center" style="width:170px">Alvo / Unidade</th><th class="text-center" style="width:140px">Etapas</th><th class="text-end" style="width:90px">Ações</th></tr></thead>
                 <tbody>
                   <tr v-for="(m, i) in form.metas" :key="i">
                     <td class="fw-bold">{{ m.codigo_meta }}</td>
-                    <td>{{ m.descricao }}</td>
-                    <td class="text-center fw-bold text-primary">{{ m.qtd_alvo }} {{ m.unidade_medida }}</td>
-                    <td class="text-center">
-                      <button type="button" class="btn btn-sm btn-outline-primary" @click="openEtapas(i)">
-                        Etapas ({{ m.etapas.length }})
-                      </button>
+                    <td>
+                      <div v-if="metaEditIdx !== i">{{ m.descricao }}</div>
+                      <input v-else v-model="m.descricao" class="form-control form-control-sm">
                     </td>
-                    <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger border-0" @click="removeMeta(i)"><i class="bi bi-trash"></i></button></td>
+                    <td class="text-center">
+                      <div v-if="metaEditIdx !== i" class="fw-bold text-primary">{{ m.qtd_alvo }} {{ m.unidade_medida }}</div>
+                      <div v-else class="input-group input-group-sm">
+                        <input v-model="m.qtd_alvo" type="number" step="0.01" class="form-control text-center">
+                        <select v-model="m.unidade_medida" class="form-select">
+                          <option value="Unid">Unid</option><option value="%">%</option><option value="R$">R$</option>
+                        </select>
+                      </div>
+                    </td>
+                    <td class="text-center">
+                      <button type="button" class="btn btn-sm btn-outline-primary" @click="openEtapas(i)">Etapas ({{ m.etapas.length }})</button>
+                    </td>
+                    <td class="text-end">
+                      <button v-if="metaEditIdx !== i" type="button" class="btn btn-sm btn-outline-secondary border-0 me-1" @click="metaEditIdx = i"><i class="bi bi-pencil"></i></button>
+                      <button v-else type="button" class="btn btn-sm btn-success border-0 me-1" @click="metaEditIdx = null"><i class="bi bi-check-lg"></i></button>
+                      <button type="button" class="btn btn-sm btn-outline-danger border-0" @click="removeMeta(i)"><i class="bi bi-trash"></i></button>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -1018,12 +704,12 @@ window.MiraViews.IniciativaFormView = {
             <div v-else class="text-center py-4 text-muted border border-dashed rounded bg-light">Nenhuma meta cadastrada.</div>
           </div>
 
-          <!-- ETAPA 4: BENEFICIÁRIOS (TEXTO LIVRE) -->
+          <!-- ETAPA 4 -->
           <div v-if="step === 4">
             <div class="alert alert-light border border-secondary shadow-sm mb-3">
               <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div class="small">
-                  <strong>Público Beneficiário em Texto Livre:</strong> Digite livremente quem será atendido pelo projeto (efetivo da unidade, sociedade, público escolar, etc.).
+                  <strong>Público Beneficiário em Texto Livre:</strong> Digite livremente quem será atendido pelo projeto e edite quando quiser.
                 </div>
                 <button type="button" class="btn btn-sm btn-outline-primary fw-bold" @click="sugerirComIA('beneficiarios')" :disabled="!!iaLoadingCampo">
                   <span v-if="iaLoadingCampo==='beneficiarios'" class="spinner-border spinner-border-sm me-1"></span>
@@ -1050,31 +736,33 @@ window.MiraViews.IniciativaFormView = {
 
             <ul class="list-group" v-if="form.beneficiarios.length">
               <li v-for="(b, i) in form.beneficiarios" :key="i" class="list-group-item d-flex justify-content-between align-items-center">
-                <span>
+                <div class="flex-grow-1 me-2" v-if="beneEditIdx !== i">
                   <strong>{{ b.descricao }}</strong>
-                  <span v-if="b.estimativa_publico" class="badge bg-primary bg-opacity-10 text-primary border ms-2">
-                    ~{{ b.estimativa_publico }} pessoas
-                  </span>
-                </span>
-                <button type="button" class="btn btn-sm btn-outline-danger border-0" @click="form.beneficiarios.splice(i,1)"><i class="bi bi-trash"></i></button>
+                  <span v-if="b.estimativa_publico" class="badge bg-primary bg-opacity-10 text-primary border ms-2">~{{ b.estimativa_publico }} pessoas</span>
+                </div>
+                <div class="flex-grow-1 me-2 d-flex gap-2" v-else>
+                  <input v-model="b.descricao" class="form-control form-control-sm">
+                  <input v-model="b.estimativa_publico" type="number" class="form-control form-control-sm w-25" placeholder="Qtd">
+                </div>
+                <div>
+                  <button v-if="beneEditIdx !== i" type="button" class="btn btn-sm btn-outline-secondary border-0 me-1" @click="beneEditIdx = i"><i class="bi bi-pencil"></i></button>
+                  <button v-else type="button" class="btn btn-sm btn-success border-0 me-1" @click="beneEditIdx = null"><i class="bi bi-check-lg"></i></button>
+                  <button type="button" class="btn btn-sm btn-outline-danger border-0" @click="form.beneficiarios.splice(i,1)"><i class="bi bi-trash"></i></button>
+                </div>
               </li>
             </ul>
             <div v-else class="text-center py-4 text-muted border border-dashed rounded bg-light">Nenhum beneficiário adicionado.</div>
           </div>
 
-          <!-- ETAPA 5: GESTÃO DE RISCOS (COM GUIA E IA) -->
+          <!-- ETAPA 5 -->
           <div v-if="step === 5">
             <div class="alert alert-light border border-warning shadow-sm mb-3">
               <div class="d-flex align-items-start gap-2">
                 <i class="bi bi-shield-exclamation text-warning fs-5 mt-1"></i>
                 <div class="small">
                   <strong>Guia de Gestão de Riscos (PMSE):</strong>
-                  <div class="mt-1">
-                    • <strong>Categorias:</strong> <em>Operacional</em> (emprego da tropa/rotinas), <em>Material</em> (atraso de fábrica/peças), <em>Financeiro</em> (bloqueio/orçamento) e <em>Pessoal</em> (afastamentos/capacitação).
-                  </div>
-                  <div>
-                    • <strong>Lógica Se → Então:</strong> Descreva o evento incerto e defina a ação imediata caso ele se concretize (Ex: <em>Se</em> atrasar a entrega da viatura, <em>então</em> acionar garantia contratual e remanejar frota).
-                  </div>
+                  <div class="mt-1">• <strong>Categorias:</strong> <em>Operacional</em>, <em>Material</em>, <em>Financeiro</em> e <em>Pessoal</em>.</div>
+                  <div>• <strong>Lógica Se → Então:</strong> Descreva o evento incerto e defina a ação imediata caso ele se concretize.</div>
                 </div>
               </div>
             </div>
@@ -1082,7 +770,7 @@ window.MiraViews.IniciativaFormView = {
             <div class="d-flex justify-content-between align-items-center mb-3">
               <div>
                 <h6 class="fw-bold m-0">Matriz de Riscos do Projeto</h6>
-                <small class="text-muted">Mapeie os riscos e plano de mitigação ou utilize a IA para preencher.</small>
+                <small class="text-muted">Mapeie os riscos e plano de mitigação ou utilize a IA para sugerir.</small>
               </div>
               <button type="button" class="btn btn-sm btn-outline-primary fw-bold" @click="sugerirComIA('riscos')" :disabled="!!iaLoadingCampo">
                 <span v-if="iaLoadingCampo==='riscos'" class="spinner-border spinner-border-sm me-1"></span>
@@ -1105,27 +793,51 @@ window.MiraViews.IniciativaFormView = {
                   </div>
                 </div>
                 <div class="row g-2">
-                  <div class="col-md-6"><label class="small fw-bold text-danger">Se ocorrer (Evento)</label><input v-model="temp.risco.descricao_evento" class="form-control" placeholder="Ex: O fornecedor atrasar a entrega das baterias"></div>
+                  <div class="col-md-6"><label class="small fw-bold text-danger">Se ocorrer (Evento)</label><input v-model="temp.risco.descricao_evento" class="form-control" placeholder="Ex: Atraso no fornecimento pelo fabricante"></div>
                   <div class="col-md-6"><label class="small fw-bold text-success">Então fazer (Mitigação)</label><input v-model="temp.risco.acao_mitigacao" class="form-control" placeholder="Ex: Notificar contratada e escalonar cronograma"></div>
                 </div>
                 <div class="text-end mt-3"><button type="button" class="btn btn-warning fw-bold" @click="addRisco">+ Adicionar Risco</button></div>
               </div>
             </div>
-            <table v-if="form.riscos.length" class="table table-bordered table-sm">
-              <thead class="table-light"><tr><th>Tipo / Nível</th><th>Se → Então</th><th style="width:40px"></th></tr></thead>
+
+            <table v-if="form.riscos.length" class="table table-bordered table-sm align-middle">
+              <thead class="table-light"><tr><th style="width:160px">Tipo / Nível</th><th>Se → Então</th><th class="text-end" style="width:85px">Ações</th></tr></thead>
               <tbody>
                 <tr v-for="(r, i) in form.riscos" :key="i">
-                  <td><span class="badge bg-secondary">{{ r.tipo_risco }}</span><div class="small text-muted">{{ r.nivel_risco }}</div></td>
-                  <td class="small"><strong class="text-danger">Se:</strong> {{ r.descricao_evento }}<br><strong class="text-success">Então:</strong> {{ r.acao_mitigacao }}</td>
-                  <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger border-0" @click="form.riscos.splice(i,1)"><i class="bi bi-trash"></i></button></td>
+                  <td>
+                    <div v-if="riscoEditIdx !== i">
+                      <span class="badge bg-secondary">{{ r.tipo_risco }}</span>
+                      <div class="small text-muted">{{ r.nivel_risco }}</div>
+                    </div>
+                    <div v-else class="vstack gap-1">
+                      <select v-model="r.tipo_risco" class="form-select form-select-sm">
+                        <option>Risco Operacional</option><option>Risco Financeiro</option><option>Risco Material</option><option>Risco Pessoal</option>
+                      </select>
+                      <select v-model="r.nivel_risco" class="form-select form-select-sm"><option>Baixo</option><option>Médio</option><option>Alto</option></select>
+                    </div>
+                  </td>
+                  <td class="small">
+                    <div v-if="riscoEditIdx !== i">
+                      <strong class="text-danger">Se:</strong> {{ r.descricao_evento }}<br>
+                      <strong class="text-success">Então:</strong> {{ r.acao_mitigacao }}
+                    </div>
+                    <div v-else class="vstack gap-1">
+                      <input v-model="r.descricao_evento" class="form-control form-control-sm" placeholder="Se ocorrer...">
+                      <input v-model="r.acao_mitigacao" class="form-control form-control-sm" placeholder="Então fazer...">
+                    </div>
+                  </td>
+                  <td class="text-end">
+                    <button v-if="riscoEditIdx !== i" type="button" class="btn btn-sm btn-outline-secondary border-0 me-1" @click="riscoEditIdx = i"><i class="bi bi-pencil"></i></button>
+                    <button v-else type="button" class="btn btn-sm btn-success border-0 me-1" @click="riscoEditIdx = null"><i class="bi bi-check-lg"></i></button>
+                    <button type="button" class="btn btn-sm btn-outline-danger border-0" @click="form.riscos.splice(i,1)"><i class="bi bi-trash"></i></button>
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          <!-- ETAPA 6: ORÇAMENTO -->
+          <!-- ETAPA 6 -->
           <div v-if="step === 6">
-            <!-- MATERIAIS -->
             <div class="card mb-3 shadow-sm">
               <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
                 <h6 class="m-0">Materiais?</h6>
@@ -1161,7 +873,6 @@ window.MiraViews.IniciativaFormView = {
               </div>
             </div>
 
-            <!-- SERVIÇOS -->
             <div class="card mb-3 shadow-sm">
               <div class="card-header bg-info text-dark d-flex justify-content-between align-items-center">
                 <h6 class="m-0">Serviços?</h6>
@@ -1194,7 +905,6 @@ window.MiraViews.IniciativaFormView = {
               </div>
             </div>
 
-            <!-- HORA-AULA / RECORRENTE / IFV / DIÁRIAS -->
             <div class="row g-3">
               <div class="col-md-6">
                 <div class="card shadow-sm h-100">
@@ -1289,7 +999,7 @@ window.MiraViews.IniciativaFormView = {
             </div>
           </div>
 
-          <!-- ETAPA 7: FORMULÁRIO OFICIAL FPP (IDÊNTICO À FPP VIEW COM IA) -->
+          <!-- ETAPA 7: FPP OFICIAL -->
           <div v-if="step === 7">
             <div class="card bg-light border p-3 mb-4">
               <label class="fw-bold fs-6 mb-2">Este projeto utilizará recursos do Fundo a Fundo (SSP / SENASP / FNSP)?</label>
@@ -1306,22 +1016,16 @@ window.MiraViews.IniciativaFormView = {
             </div>
 
             <div v-if="form.fundo_tipo_escolha === 'Fundo a Fundo'">
-              <!-- Alternância: Preencher FPP Oficial Completo OU Vincular Existente -->
               <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="btn-group btn-group-sm">
-                  <button type="button" class="btn" :class="form.fpp_modo==='NOVO' ? 'btn-primary fw-bold' : 'btn-outline-primary'" @click="form.fpp_modo='NOVO'">
-                    <i class="bi bi-pencil-square me-1"></i> Preencher FPP Oficial Completo
-                  </button>
-                  <button type="button" class="btn" :class="form.fpp_modo==='EXISTENTE' ? 'btn-primary fw-bold' : 'btn-outline-primary'" @click="form.fpp_modo='EXISTENTE'">
-                    <i class="bi bi-link-45deg me-1"></i> Vincular a um FPP Já Existente
-                  </button>
+                  <button type="button" class="btn" :class="form.fpp_modo==='NOVO' ? 'btn-primary fw-bold' : 'btn-outline-primary'" @click="form.fpp_modo='NOVO'">Preencher FPP Oficial Completo</button>
+                  <button type="button" class="btn" :class="form.fpp_modo==='EXISTENTE' ? 'btn-primary fw-bold' : 'btn-outline-primary'" @click="form.fpp_modo='EXISTENTE'">Vincular FPP Existente</button>
                 </div>
                 <span class="badge bg-dark font-monospace">{{ form.fpp.numero_protocolo_preview }}</span>
               </div>
 
-              <!-- OPÇÃO 1: FORMULÁRIO OFICIAL FPP COMPLETO COM IA EM TUDO -->
+              <!-- FPP NOVO -->
               <div v-if="form.fpp_modo === 'NOVO'" class="card border p-3 p-md-4 shadow-sm bg-white">
-                <!-- Seletor de Áreas Temáticas -->
                 <div class="mb-4">
                   <label class="fw-bold small text-uppercase text-secondary mb-2">Área Temática Prioritária (Portaria SSP 1998/2025):</label>
                   <div class="row g-2">
@@ -1340,7 +1044,6 @@ window.MiraViews.IniciativaFormView = {
                   </div>
                 </div>
 
-                <!-- Proponente e Lotação -->
                 <div class="row g-2 mb-3">
                   <div class="col-md-6"><label class="small fw-bold">Órgão / Instituição:</label><input v-model="form.fpp.orgao_instituicao" class="form-control form-control-sm"></div>
                   <div class="col-md-6"><label class="small fw-bold">Responsável Técnico:</label><input v-model="form.fpp.nome_proponente" class="form-control form-control-sm"></div>
@@ -1349,97 +1052,21 @@ window.MiraViews.IniciativaFormView = {
                   <div class="col-md-4"><label class="small fw-bold">Telefone / E-mail:</label><input v-model="form.fpp.telefone_contato" class="form-control form-control-sm" placeholder="Telefone"></div>
                 </div>
 
-                <!-- I. Objetivo Geral -->
-                <div class="mb-3">
-                  <div class="d-flex justify-content-between align-items-center mb-1">
-                    <label class="small fw-bold text-uppercase">I. Objetivo Geral</label>
-                    <button type="button" class="btn btn-xs btn-outline-primary py-0 fw-bold" @click="sugerirComIA('fpp_obj_geral')" :disabled="!!iaLoadingCampo">
-                      <span v-if="iaLoadingCampo==='fpp_obj_geral'" class="spinner-border spinner-border-sm me-1"></span>
-                      <i v-else class="bi bi-stars me-1"></i> Sugerir com IA
-                    </button>
-                  </div>
-                  <textarea v-model="form.fpp.objetivo_geral" class="form-control form-control-sm" rows="3" placeholder="Iniciando com verbo no infinitivo..."></textarea>
-                </div>
-
-                <!-- II. Objetivos Específicos -->
-                <div class="mb-3">
-                  <div class="d-flex justify-content-between align-items-center mb-1">
-                    <label class="small fw-bold text-uppercase">II. Objetivos Específicos</label>
-                    <button type="button" class="btn btn-xs btn-outline-primary py-0 fw-bold" @click="sugerirComIA('fpp_obj_especificos')" :disabled="!!iaLoadingCampo">
-                      <span v-if="iaLoadingCampo==='fpp_obj_especificos'" class="spinner-border spinner-border-sm me-1"></span>
-                      <i v-else class="bi bi-stars me-1"></i> Sugerir com IA
-                    </button>
-                  </div>
-                  <textarea v-model="form.fpp.objetivos_especificos_txt" class="form-control form-control-sm" rows="4" placeholder="1. ...&#10;2. ...&#10;3. ..."></textarea>
-                </div>
-
-                <!-- III. Justificativa Técnica -->
-                <div class="mb-3">
-                  <div class="d-flex justify-content-between align-items-center mb-1">
-                    <label class="small fw-bold text-uppercase">III. Justificativa Técnica do FPP</label>
-                    <button type="button" class="btn btn-xs btn-outline-primary py-0 fw-bold" @click="sugerirComIA('fpp_justificativa')" :disabled="!!iaLoadingCampo">
-                      <span v-if="iaLoadingCampo==='fpp_justificativa'" class="spinner-border spinner-border-sm me-1"></span>
-                      <i v-else class="bi bi-stars me-1"></i> Sugerir com IA
-                    </button>
-                  </div>
-                  <textarea v-model="form.fpp.justificativa_tecnica" class="form-control form-control-sm" rows="5"></textarea>
-                </div>
-
-                <!-- IV. Público-Alvo -->
-                <div class="row g-2 mb-3">
-                  <div class="col-md-6">
+                <!-- Seções Oficiais FPP com IA -->
+                <div class="row g-3 mb-3">
+                  <div v-for="sec in secoesFpp" :key="sec.campo" :class="'col-md-' + sec.col">
                     <div class="d-flex justify-content-between align-items-center mb-1">
-                      <label class="small fw-bold text-uppercase">IV. Público-Alvo Direto</label>
-                      <button type="button" class="btn btn-xs btn-outline-primary py-0 fw-bold" @click="sugerirComIA('fpp_publico_direto')" :disabled="!!iaLoadingCampo"><i class="bi bi-stars"></i> IA</button>
+                      <label class="small fw-bold text-uppercase">{{ sec.label }}</label>
+                      <button type="button" class="btn btn-xs btn-outline-primary py-0 fw-bold" @click="sugerirComIA(sec.iaKey)" :disabled="!!iaLoadingCampo">
+                        <span v-if="iaLoadingCampo===sec.iaKey" class="spinner-border spinner-border-sm me-1"></span>
+                        <i v-else class="bi bi-stars me-1"></i> Sugerir IA
+                      </button>
                     </div>
-                    <textarea v-model="form.fpp.publico_direto" class="form-control form-control-sm" rows="3" placeholder="Efetivo policial beneficiado"></textarea>
-                  </div>
-                  <div class="col-md-6">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                      <label class="small fw-bold text-uppercase">IV. Público-Alvo Indireto</label>
-                      <button type="button" class="btn btn-xs btn-outline-primary py-0 fw-bold" @click="sugerirComIA('fpp_publico_indireto')" :disabled="!!iaLoadingCampo"><i class="bi bi-stars"></i> IA</button>
-                    </div>
-                    <textarea v-model="form.fpp.publico_indireto" class="form-control form-control-sm" rows="3" placeholder="Comunidade / Sociedade"></textarea>
+                    <textarea v-model="form.fpp[sec.campo]" class="form-control form-control-sm" :rows="sec.rows" :placeholder="sec.placeholder || ''"></textarea>
                   </div>
                 </div>
 
-                <!-- V. Resultados Esperados & VI. Metas -->
-                <div class="row g-2 mb-3">
-                  <div class="col-md-6">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                      <label class="small fw-bold text-uppercase">V. Resultados Esperados</label>
-                      <button type="button" class="btn btn-xs btn-outline-primary py-0 fw-bold" @click="sugerirComIA('fpp_resultados')" :disabled="!!iaLoadingCampo"><i class="bi bi-stars"></i> IA</button>
-                    </div>
-                    <textarea v-model="form.fpp.resultados_esperados" class="form-control form-control-sm" rows="4" placeholder="Impactos diretos na segurança"></textarea>
-                  </div>
-                  <div class="col-md-6">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                      <label class="small fw-bold text-uppercase">VI. Metas FPP</label>
-                      <button type="button" class="btn btn-xs btn-outline-primary py-0 fw-bold" @click="sugerirComIA('fpp_metas')" :disabled="!!iaLoadingCampo"><i class="bi bi-stars"></i> IA</button>
-                    </div>
-                    <textarea v-model="form.fpp.metas_txt" class="form-control form-control-sm" rows="4" placeholder="Metas quantificáveis do plano de aplicação"></textarea>
-                  </div>
-                </div>
-
-                <!-- VII. Sustentabilidade & VIII. Mensuração -->
-                <div class="row g-2 mb-3">
-                  <div class="col-md-6">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                      <label class="small fw-bold text-uppercase">VII. Sustentabilidade do Projeto</label>
-                      <button type="button" class="btn btn-xs btn-outline-primary py-0 fw-bold" @click="sugerirComIA('fpp_sustentabilidade')" :disabled="!!iaLoadingCampo"><i class="bi bi-stars"></i> IA</button>
-                    </div>
-                    <textarea v-model="form.fpp.sustentabilidade" class="form-control form-control-sm" rows="3"></textarea>
-                  </div>
-                  <div class="col-md-6">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                      <label class="small fw-bold text-uppercase">VIII. Mensuração dos Resultados</label>
-                      <button type="button" class="btn btn-xs btn-outline-primary py-0 fw-bold" @click="sugerirComIA('fpp_mensuracao')" :disabled="!!iaLoadingCampo"><i class="bi bi-stars"></i> IA</button>
-                    </div>
-                    <textarea v-model="form.fpp.mensuracao" class="form-control form-control-sm" rows="3"></textarea>
-                  </div>
-                </div>
-
-                <!-- IX. Plano de Localização -->
+                <!-- IX. Locais -->
                 <div class="card p-3 bg-light border mb-3">
                   <div class="d-flex justify-content-between align-items-center mb-2">
                     <label class="small fw-bold text-uppercase text-primary m-0">IX. Plano de Localização</label>
@@ -1453,24 +1080,18 @@ window.MiraViews.IniciativaFormView = {
                   </div>
                 </div>
 
-                <!-- X. Materiais, Serviços & Orçamento FPP -->
+                <!-- X. Orçamento FPP -->
                 <div class="card p-3 border mb-3 bg-light">
                   <div class="d-flex justify-content-between align-items-center mb-2">
                     <label class="small fw-bold text-uppercase text-success m-0">X. Materiais, Serviços &amp; Orçamento (FPP)</label>
-                    <button type="button" class="btn btn-xs btn-success fw-bold" @click="addFppItemOrc">+ Adicionar Item Orçamentário</button>
+                    <button type="button" class="btn btn-xs btn-success fw-bold" @click="addFppItemOrc">+ Adicionar Item</button>
                   </div>
                   <div class="table-responsive">
                     <table class="table table-sm table-bordered bg-white align-middle small mb-2">
                       <thead class="table-light">
                         <tr>
-                          <th>Item</th>
-                          <th>Especificação</th>
-                          <th>Marca/Ref</th>
-                          <th style="width: 170px;">Natureza</th>
-                          <th style="width: 75px;">Qtd</th>
-                          <th style="width: 110px;">Unitário (R$)</th>
-                          <th class="text-end" style="width: 115px;">Total</th>
-                          <th style="width: 35px;"></th>
+                          <th>Item</th><th>Especificação</th><th>Marca</th><th style="width: 170px;">Natureza</th>
+                          <th style="width: 75px;">Qtd</th><th style="width: 110px;">Unitário (R$)</th><th class="text-end" style="width: 115px;">Total</th><th style="width: 35px;"></th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1492,7 +1113,6 @@ window.MiraViews.IniciativaFormView = {
                     <div class="col-auto">Custeio: <span class="text-warning">{{ utils.formatMoeda(fppTotalCusteio) }}</span></div>
                     <div class="col-auto">Total FPP: <span class="text-success fs-6">{{ utils.formatMoeda(fppTotalGeral) }}</span></div>
                   </div>
-                  <!-- Pesquisa de Preços Art. 5º -->
                   <div class="mt-2">
                     <div class="d-flex justify-content-between align-items-center mb-1">
                       <label class="small fw-bold">Pesquisa de Preços (Art. 5º da Portaria SSP 1998/2025):</label>
@@ -1501,21 +1121,9 @@ window.MiraViews.IniciativaFormView = {
                     <textarea v-model="form.fpp.pesquisa_precos_obs" class="form-control form-control-sm" rows="2"></textarea>
                   </div>
                 </div>
-
-                <!-- XI. Estratégia de Implementação -->
-                <div>
-                  <div class="d-flex justify-content-between align-items-center mb-1">
-                    <label class="small fw-bold text-uppercase">XI. Estratégia de Implementação</label>
-                    <button type="button" class="btn btn-xs btn-outline-primary py-0 fw-bold" @click="sugerirComIA('fpp_implementacao')" :disabled="!!iaLoadingCampo">
-                      <span v-if="iaLoadingCampo==='fpp_implementacao'" class="spinner-border spinner-border-sm me-1"></span>
-                      <i v-else class="bi bi-stars me-1"></i> Sugerir com IA
-                    </button>
-                  </div>
-                  <textarea v-model="form.fpp.implementacao" class="form-control form-control-sm" rows="4"></textarea>
-                </div>
               </div>
 
-              <!-- OPÇÃO 2: VINCULAR A UM FPP JÁ EXISTENTE -->
+              <!-- FPP EXISTENTE -->
               <div v-else class="card border p-3 shadow-sm bg-white">
                 <div v-if="fppSelecionadaObj" class="alert alert-success d-flex justify-content-between align-items-center mb-3">
                   <div>
@@ -1525,7 +1133,6 @@ window.MiraViews.IniciativaFormView = {
                   </div>
                   <button type="button" class="btn btn-sm btn-outline-danger" @click="form.info.id_fpp=''">Trocar FPP</button>
                 </div>
-
                 <div v-else>
                   <label class="small fw-bold mb-2">Selecione uma proposta FPP protocolada anteriormente:</label>
                   <div v-if="loadingFpps" class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div></div>
@@ -1549,14 +1156,13 @@ window.MiraViews.IniciativaFormView = {
               </div>
             </div>
 
-            <!-- SE FOR RECURSO DO TESOURO -->
             <div v-else class="text-center py-5 text-muted border rounded bg-light">
               <i class="bi bi-check2-circle fs-2 text-success d-block mb-2"></i>
               Projeto financiado pelo Tesouro Estadual. Não requer formalização de FPP. Avance para revisar e salvar.
             </div>
           </div>
 
-          <!-- ETAPA 8: REVISÃO & ENVIO -->
+          <!-- ETAPA 8 -->
           <div v-if="step === 8">
             <h6 class="fw-bold mb-2">Anexos (serão enviados para o Google Drive ao confirmar)</h6>
             <div class="input-group mb-3">
@@ -1587,9 +1193,7 @@ window.MiraViews.IniciativaFormView = {
               </div>
               <div v-if="form.setores_colaboradores.length" class="small mb-3">
                 <strong>Setores Colaboradores:</strong>
-                <span v-for="sc in form.setores_colaboradores" :key="sc.id_setor" class="badge bg-secondary me-1">
-                  {{ sc.sigla || sc.nome_setor }}
-                </span>
+                <span v-for="sc in form.setores_colaboradores" :key="sc.id_setor" class="badge bg-secondary me-1">{{ sc.sigla || sc.nome_setor }}</span>
               </div>
               <button type="button" class="btn btn-success btn-lg fw-bold w-100 mt-2" @click="enviarProposta">
                 <i class="bi bi-send-check me-2"></i> ENVIAR PROPOSTA PARA A AEPLAN
@@ -1616,12 +1220,23 @@ window.MiraViews.IniciativaFormView = {
               <div class="row g-2 mb-3">
                 <div class="col-7"><input v-model="temp.etapa.descricao" class="form-control form-control-sm" placeholder="Descrição da etapa"></div>
                 <div class="col-3"><input v-model="temp.etapa.data_prazo" type="date" class="form-control form-control-sm"></div>
-                <div class="col-2"><button type="button" class="btn btn-success btn-sm w-100" @click="addEtapa">+</button></div>
+                <div class="col-2"><button type="button" class="btn btn-success btn-sm w-100 fw-bold" @click="addEtapa">+</button></div>
               </div>
               <ul class="list-group">
                 <li v-for="(e, i) in form.metas[modalMetaIndex].etapas" :key="i" class="list-group-item d-flex justify-content-between align-items-center small">
-                  <span><strong>{{ e.codigo_etapa }}</strong> - {{ e.descricao }} <span v-if="e.data_prazo" class="badge bg-secondary ms-1">{{ utils.formatDate(e.data_prazo) }}</span></span>
-                  <i class="bi bi-trash text-danger cursor-pointer" @click="removeEtapa(i)"></i>
+                  <div class="flex-grow-1 me-2" v-if="etapaEditIdx !== i">
+                    <strong>{{ e.codigo_etapa }}</strong> - {{ e.descricao }}
+                    <span v-if="e.data_prazo" class="badge bg-secondary ms-1">{{ utils.formatDate(e.data_prazo) }}</span>
+                  </div>
+                  <div class="flex-grow-1 me-2 d-flex gap-1" v-else>
+                    <input v-model="e.descricao" class="form-control form-control-sm">
+                    <input v-model="e.data_prazo" type="date" class="form-control form-control-sm w-50">
+                  </div>
+                  <div>
+                    <button v-if="etapaEditIdx !== i" type="button" class="btn btn-sm btn-outline-secondary border-0 me-1" @click="etapaEditIdx = i"><i class="bi bi-pencil"></i></button>
+                    <button v-else type="button" class="btn btn-sm btn-success border-0 me-1" @click="etapaEditIdx = null"><i class="bi bi-check-lg"></i></button>
+                    <button type="button" class="btn btn-sm btn-outline-danger border-0" @click="removeEtapa(i)"><i class="bi bi-trash"></i></button>
+                  </div>
                 </li>
               </ul>
             </div>
