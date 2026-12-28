@@ -1,151 +1,214 @@
 window.MiraComponents = window.MiraComponents || {};
 
 window.MiraComponents.Sidebar = {
-  props: ['currentView', 'userPerfil'],
+  props: {
+    currentView: { type: String, default: 'view-home' },
+    userPerfil: { type: String, default: '' }
+  },
   emits: ['navigate'],
-  setup() {
-    const expandedModule = Vue.ref('projetos');
-    // Fallback seguro caso mobileMenu não seja fornecido em algum contexto
-    const mobileMenu = Vue.inject('mobileMenu', { close: () => {} });
+  setup(props, { emit }) {
+    const mobileMenu = Vue.inject('mobileMenu', { isOpen: false, close: () => {} });
 
-    const toggleModule = (mod) => {
-      expandedModule.value = expandedModule.value === mod ? null : mod;
+    const isAdmin = Vue.computed(() =>
+      String(props.userPerfil || '').trim().toUpperCase() === 'ADMIN'
+    );
+
+    const gruposAbertos = Vue.reactive({
+      iniciativas: true,
+      fpp: true,
+      gestao: true,
+      admin: true
+    });
+
+    const toggleGrupo = (chave) => {
+      gruposAbertos[chave] = !gruposAbertos[chave];
     };
 
-    return { expandedModule, toggleModule, mobileMenu };
+    const irPara = (view) => {
+      emit('navigate', view);
+      if (mobileMenu && typeof mobileMenu.close === 'function') {
+        mobileMenu.close();
+      }
+    };
+
+    return {
+      isAdmin,
+      gruposAbertos,
+      toggleGrupo,
+      irPara,
+      mobileMenu
+    };
   },
   template: `
-    <div class="d-flex flex-column flex-shrink-0 p-3 text-white bg-dark h-100 shadow">
-      <!-- LOGO & BOTÃO MOBILE -->
-      <div class="d-flex justify-content-between align-items-start">
-        <a href="#" @click.prevent="$emit('navigate', 'view-home')"
-           class="d-flex flex-column align-items-center mb-2 text-white text-decoration-none border-bottom border-secondary w-100 pb-2">
-          <img src="https://drive.google.com/thumbnail?id=1pjxkX8GXRBWd4D-vS45bMzUito7pRAI-&sz=w500"
-               alt="Logo MIRA" style="width: 100%; max-height: 75px; object-fit: contain;">
-        </a>
-        <button class="btn btn-link text-white d-md-none position-absolute top-0 end-0 m-2" @click="mobileMenu.close()">
-          <i class="bi bi-x-lg fs-4"></i>
+    <aside class="mira-sidebar d-flex flex-column h-100 bg-dark text-white">
+      <!-- LOGO / HEADER -->
+      <div class="sidebar-header d-flex align-items-center justify-content-between p-3 border-bottom border-secondary border-opacity-25">
+        <div class="d-flex align-items-center gap-2 cursor-pointer" @click="irPara('view-home')">
+          <div class="bg-primary text-white rounded-3 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+            <i class="bi bi-layers-half fs-5"></i>
+          </div>
+          <div class="lh-1">
+            <div class="fw-bold tracking-wide text-white">MIRA 2.0</div>
+            <small class="text-white-50" style="font-size: 0.7rem;">AEPLAN / PMSE</small>
+          </div>
+        </div>
+        <button class="btn btn-sm btn-outline-light d-md-none border-0" @click="mobileMenu.close && mobileMenu.close()" title="Fechar menu">
+          <i class="bi bi-x-lg"></i>
         </button>
       </div>
 
-      <!-- MENU PRINCIPAL -->
-      <ul class="list-unstyled ps-0 mb-auto" style="overflow-y: auto;">
-        <!-- DASHBOARD / INÍCIO -->
-        <li class="mb-1">
-          <a href="#" class="link-light d-flex align-items-center text-decoration-none rounded p-2"
-             :class="{ 'bg-secondary bg-opacity-25': currentView === 'view-home' }"
-             @click.prevent="$emit('navigate', 'view-home')">
-            <i class="bi bi-speedometer2 me-2 text-warning"></i> Dashboard
-          </a>
-        </li>
+      <!-- NAVEGAÇÃO -->
+      <nav class="sidebar-nav flex-grow-1 overflow-auto p-2">
+        <!-- PRINCIPAL -->
+        <ul class="nav flex-column gap-1 mb-2">
+          <li class="nav-item">
+            <a href="#" class="nav-link sidebar-link d-flex align-items-center gap-2 rounded px-3 py-2"
+               :class="currentView === 'view-home' ? 'active bg-primary text-white fw-semibold' : 'text-white-50'"
+               @click.prevent="irPara('view-home')">
+              <i class="bi bi-house-door"></i>
+              <span>Dashboard Inicial</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="#" class="nav-link sidebar-link d-flex align-items-center gap-2 rounded px-3 py-2"
+               :class="currentView === 'view-resumo' ? 'active bg-primary text-white fw-semibold' : 'text-white-50'"
+               @click.prevent="irPara('view-resumo')">
+              <i class="bi bi-bar-chart-line"></i>
+              <span>DashResumo</span>
+            </a>
+          </li>
+        </ul>
 
-        <!-- INICIATIVAS (PROPOSTAS & PROJETOS) -->
-        <li class="mb-1">
-          <button class="btn btn-toggle d-flex align-items-center rounded border-0 text-white w-100 justify-content-between p-2"
-                  :class="{ 'bg-secondary bg-opacity-25': expandedModule === 'projetos' }"
-                  @click="toggleModule('projetos')">
-            <span><i class="bi bi-folder2-open me-2 text-primary"></i> Iniciativas</span>
-            <i class="bi bi-chevron-down small transition-icon" :class="{ 'rotate-180': expandedModule === 'projetos' }"></i>
+        <!-- GRUPO: INICIATIVAS -->
+        <div class="sidebar-group mb-2">
+          <button type="button"
+                  class="btn w-100 d-flex align-items-center justify-content-between text-uppercase text-white-50 fw-bold px-3 py-2 border-0 bg-transparent"
+                  style="font-size: 0.72rem; letter-spacing: 0.05em;"
+                  @click="toggleGrupo('iniciativas')">
+            <span>Iniciativas</span>
+            <i class="bi" :class="gruposAbertos.iniciativas ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
           </button>
-          <div class="collapse" :class="{ 'show': expandedModule === 'projetos' }">
-            <ul class="btn-toggle-nav list-unstyled fw-normal pb-1 small bg-dark bg-opacity-50 rounded-bottom">
-              <li>
-                <a href="#" class="link-light d-flex align-items-center text-decoration-none rounded p-2 ps-4"
-                   :class="{ 'active-link': currentView === 'view-proposta' }"
-                   @click.prevent="$emit('navigate', 'view-proposta')">
-                  <i class="bi bi-plus-circle me-2"></i> Nova Iniciativa
-                </a>
-              </li>
-              <li>
-                <a href="#" class="link-light d-flex align-items-center text-decoration-none rounded p-2 ps-4"
-                   :class="{ 'active-link': currentView === 'view-gerencia' }"
-                   @click.prevent="$emit('navigate', 'view-gerencia')">
-                  <i class="bi bi-kanban me-2"></i> Projetos &amp; Propostas
-                </a>
-              </li>
-            </ul>
-          </div>
-        </li>
+          <ul v-show="gruposAbertos.iniciativas" class="nav flex-column gap-1 ps-1">
+            <li class="nav-item">
+              <a href="#" class="nav-link sidebar-link d-flex align-items-center gap-2 rounded px-3 py-2"
+                 :class="currentView === 'view-proposta' ? 'active bg-primary text-white fw-semibold' : 'text-white-50'"
+                 @click.prevent="irPara('view-proposta')">
+                <i class="bi bi-plus-circle"></i>
+                <span>Nova Proposta</span>
+              </a>
+            </li>
+            <li class="nav-item" v-if="isAdmin">
+              <a href="#" class="nav-link sidebar-link d-flex align-items-center gap-2 rounded px-3 py-2"
+                 :class="currentView === 'view-avaliacao' ? 'active bg-primary text-white fw-semibold' : 'text-white-50'"
+                 @click.prevent="irPara('view-avaliacao')">
+                <i class="bi bi-check2-square"></i>
+                <span>Avaliação de Iniciativas</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link sidebar-link d-flex align-items-center gap-2 rounded px-3 py-2"
+                 :class="currentView === 'view-gerencia' ? 'active bg-primary text-white fw-semibold' : 'text-white-50'"
+                 @click.prevent="irPara('view-gerencia')">
+                <i class="bi bi-kanban"></i>
+                <span>Gerenciamento</span>
+              </a>
+            </li>
+            <li class="nav-item" v-if="isAdmin">
+              <a href="#" class="nav-link sidebar-link d-flex align-items-center gap-2 rounded px-3 py-2"
+                 :class="currentView === 'view-monitor' ? 'active bg-primary text-white fw-semibold' : 'text-white-50'"
+                 @click.prevent="irPara('view-monitor')">
+                <i class="bi bi-speedometer2"></i>
+                <span>Monitoramento</span>
+              </a>
+            </li>
+          </ul>
+        </div>
 
-        <!-- SSP, FPP & COMPRAS -->
-        <li class="mb-1">
-          <button class="btn btn-toggle d-flex align-items-center rounded border-0 text-white w-100 justify-content-between p-2"
-                  :class="{ 'bg-secondary bg-opacity-25': expandedModule === 'ssp' }"
-                  @click="toggleModule('ssp')">
-            <span><i class="bi bi-bank me-2 text-info"></i> SSP &amp; Compras</span>
-            <i class="bi bi-chevron-down small transition-icon" :class="{ 'rotate-180': expandedModule === 'ssp' }"></i>
+        <!-- GRUPO: FUNDO A FUNDO (FPP / SSP) -->
+        <div class="sidebar-group mb-2">
+          <button type="button"
+                  class="btn w-100 d-flex align-items-center justify-content-between text-uppercase text-white-50 fw-bold px-3 py-2 border-0 bg-transparent"
+                  style="font-size: 0.72rem; letter-spacing: 0.05em;"
+                  @click="toggleGrupo('fpp')">
+            <span>Fundo a Fundo SSP</span>
+            <i class="bi" :class="gruposAbertos.fpp ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
           </button>
-          <div class="collapse" :class="{ 'show': expandedModule === 'ssp' }">
-            <ul class="btn-toggle-nav list-unstyled fw-normal pb-1 small bg-dark bg-opacity-50 rounded-bottom">
-              <li>
-                <a href="#" class="link-light d-flex align-items-center text-decoration-none rounded p-2 ps-4"
-                   :class="{ 'active-link': currentView === 'view-fpp' }"
-                   @click.prevent="$emit('navigate', 'view-fpp')">
-                  <i class="bi bi-file-earmark-ruled me-2"></i> Propostas FPP
-                </a>
-              </li>
-              <!-- ABA NOVA: EXECUÇÃO FPP -->
-              <li>
-                <a href="#" class="link-light d-flex align-items-center text-decoration-none rounded p-2 ps-4"
-                   :class="{ 'active-link': currentView === 'view-execucao-faf' }"
-                   @click.prevent="$emit('navigate', 'view-execucao-faf')">
-                  <i class="bi bi-graph-up-arrow me-2"></i> Execução FPP
-                </a>
-              </li>
-              <li>
-                <a href="#" class="link-light d-flex align-items-center text-decoration-none rounded p-2 ps-4"
-                   :class="{ 'active-link': currentView === 'view-portfolio' }"
-                   @click.prevent="$emit('navigate', 'view-portfolio')">
-                  <i class="bi bi-cart3 me-2"></i> Portfólio de Compras
-                </a>
-              </li>
-            </ul>
-          </div>
-        </li>
+          <ul v-show="gruposAbertos.fpp" class="nav flex-column gap-1 ps-1">
+            <li class="nav-item">
+              <a href="#" class="nav-link sidebar-link d-flex align-items-center gap-2 rounded px-3 py-2"
+                 :class="currentView === 'view-fpp' ? 'active bg-primary text-white fw-semibold' : 'text-white-50'"
+                 @click.prevent="irPara('view-fpp')">
+                <i class="bi bi-file-earmark-ruled"></i>
+                <span>Formulário FPP</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link sidebar-link d-flex align-items-center gap-2 rounded px-3 py-2"
+                 :class="currentView === 'view-execucao-faf' ? 'active bg-primary text-white fw-semibold' : 'text-white-50'"
+                 @click.prevent="irPara('view-execucao-faf')">
+                <i class="bi bi-graph-up-arrow"></i>
+                <span>Execução FPP</span>
+              </a>
+            </li>
+          </ul>
+        </div>
 
-        <!-- PROGRAMAS & ESTRATÉGIA -->
-        <li class="mb-1">
-          <button class="btn btn-toggle d-flex align-items-center rounded border-0 text-white w-100 justify-content-between p-2"
-                  :class="{ 'bg-secondary bg-opacity-25': expandedModule === 'programas' }"
-                  @click="toggleModule('programas')">
-            <span><i class="bi bi-diagram-3 me-2 text-success"></i> Programas</span>
-            <i class="bi bi-chevron-down small transition-icon" :class="{ 'rotate-180': expandedModule === 'programas' }"></i>
+        <!-- GRUPO: PORTFÓLIO & PROGRAMAS -->
+        <div class="sidebar-group mb-2">
+          <button type="button"
+                  class="btn w-100 d-flex align-items-center justify-content-between text-uppercase text-white-50 fw-bold px-3 py-2 border-0 bg-transparent"
+                  style="font-size: 0.72rem; letter-spacing: 0.05em;"
+                  @click="toggleGrupo('gestao')">
+            <span>Planejamento</span>
+            <i class="bi" :class="gruposAbertos.gestao ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
           </button>
-          <div class="collapse" :class="{ 'show': expandedModule === 'programas' }">
-            <ul class="btn-toggle-nav list-unstyled fw-normal pb-1 small bg-dark bg-opacity-50 rounded-bottom">
-              <!-- ABA NOVA: PLANEJAMENTO ESTRATÉGICO -->
-              <li>
-                <a href="#" class="link-light d-flex align-items-center text-decoration-none rounded p-2 ps-4"
-                   :class="{ 'active-link': currentView === 'view-planejamento' }"
-                   @click.prevent="$emit('navigate', 'view-planejamento')">
-                  <i class="bi bi-compass-fill me-2"></i> Planejamento Estratégico
-                </a>
-              </li>
-              <li>
-                <a href="#" class="link-light d-flex align-items-center text-decoration-none rounded p-2 ps-4"
-                   :class="{ 'active-link': currentView === 'view-programas' }"
-                   @click.prevent="$emit('navigate', 'view-programas')">
-                  <i class="bi bi-collection me-2"></i> Programas
-                </a>
-              </li>
-            </ul>
-          </div>
-        </li>
+          <ul v-show="gruposAbertos.gestao" class="nav flex-column gap-1 ps-1">
+            <li class="nav-item">
+              <a href="#" class="nav-link sidebar-link d-flex align-items-center gap-2 rounded px-3 py-2"
+                 :class="currentView === 'view-portfolio' ? 'active bg-primary text-white fw-semibold' : 'text-white-50'"
+                 @click.prevent="irPara('view-portfolio')">
+                <i class="bi bi-briefcase"></i>
+                <span>Portfólio de Compras</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link sidebar-link d-flex align-items-center gap-2 rounded px-3 py-2"
+                 :class="currentView === 'view-programas' ? 'active bg-primary text-white fw-semibold' : 'text-white-50'"
+                 @click.prevent="irPara('view-programas')">
+                <i class="bi bi-diagram-3"></i>
+                <span>Programas Continuados</span>
+              </a>
+            </li>
+          </ul>
+        </div>
 
-        <!-- ADMINISTRAÇÃO -->
-        <li class="mb-1 mt-3 pt-3 border-top border-secondary" v-if="userPerfil === 'ADMIN'">
-          <a href="#" class="link-light d-flex align-items-center text-decoration-none rounded p-2"
-             :class="{ 'bg-secondary bg-opacity-25': currentView === 'view-admin' }"
-             @click.prevent="$emit('navigate', 'view-admin')">
-            <i class="bi bi-gear-fill me-2 text-warning"></i> Painel Admin
-          </a>
-        </li>
-      </ul>
+        <!-- GRUPO: ADMINISTRAÇÃO -->
+        <div class="sidebar-group mb-2" v-if="isAdmin">
+          <button type="button"
+                  class="btn w-100 d-flex align-items-center justify-content-between text-uppercase text-white-50 fw-bold px-3 py-2 border-0 bg-transparent"
+                  style="font-size: 0.72rem; letter-spacing: 0.05em;"
+                  @click="toggleGrupo('admin')">
+            <span>Sistema</span>
+            <i class="bi" :class="gruposAbertos.admin ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
+          </button>
+          <ul v-show="gruposAbertos.admin" class="nav flex-column gap-1 ps-1">
+            <li class="nav-item">
+              <a href="#" class="nav-link sidebar-link d-flex align-items-center gap-2 rounded px-3 py-2"
+                 :class="currentView === 'view-admin' ? 'active bg-primary text-white fw-semibold' : 'text-white-50'"
+                 @click.prevent="irPara('view-admin')">
+                <i class="bi bi-shield-lock"></i>
+                <span>Administração</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </nav>
 
-      <!-- RODAPÉ -->
-      <div class="pt-3 mt-3 text-center small text-white-50 border-top border-secondary">
-        &copy; 2026 PMSE - MIRA 2.0
+      <!-- FOOTER -->
+      <div class="sidebar-footer p-3 border-top border-secondary border-opacity-25 text-center">
+        <small class="text-white-50 d-block" style="font-size: 0.7rem;">Polícia Militar de Sergipe</small>
+        <small class="text-white-50 opacity-75" style="font-size: 0.65rem;">Assessoria de Planejamento</small>
       </div>
-    </div>
+    </aside>
   `
 };
