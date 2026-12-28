@@ -3,29 +3,34 @@ window.MiraAPI = {
     const url = window.MIRA_CONFIG.API_URL;
     
     try {
+      // Como o Google Apps Script bloqueia leituras diretas em cross-origin com JSON puro,
+      // enviamos a requisição como text/plain (que ativa o bypass do preflight CORS).
       const response = await fetch(url, {
         method: 'POST',
-        // Usar 'text/plain;charset=utf-8' evita o preflight OPTIONS complexo que o Google bloqueia
         headers: {
           'Content-Type': 'text/plain;charset=utf-8',
         },
         body: JSON.stringify({ action, dados })
       });
 
-      if (!response.ok) {
-        throw new Error('Erro HTTP: ' + response.status);
+      const text = await response.text();
+      
+      if (!text) {
+        return { success: false, message: 'Servidor retornou resposta vazia.' };
       }
 
-      const text = await response.text();
       try {
         return JSON.parse(text);
       } catch (errParse) {
-        console.error('Resposta não é um JSON válido:', text);
-        return { success: false, message: 'Retorno inválido do servidor.' };
+        console.error('Resposta HTML/Texto do Apps Script (Possível erro 302/Redirecionamento):', text);
+        return { 
+          success: false, 
+          message: 'Erro de comunicação com o Apps Script. Verifique se a URL em config.js está correta e se a última versão foi implantada.' 
+        };
       }
     } catch (error) {
-      console.error('Erro na API Call (' + action + '):', error);
-      throw error;
+      console.error('Falha de rede em ' + action + ':', error);
+      return { success: false, message: 'Falha de conexão com o servidor. Verifique sua internet.' };
     }
   },
 
